@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Скрипичный тренажёр</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#8a3b12">
+<meta name="claude:search" content="Тренажёр нот для скрипки: слушает игру через микрофон, показывает ноты на стане, струну и палец, подсвечивает ошибки. Мелодию можно загрузить из MIDI или набрать текстом.">
+<style>
+:root{--bg:#eef1f4;--card:#fff;--ink:#1d1a24;--dim:#676273;--acc:#8a3b12;--ok:#17733f;--bad:#c0182b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#17141c;--card:#221e2a;--ink:#f1ecf4;--dim:#a9a2b5;--acc:#e39a54;--ok:#54cf88;--bad:#ff6b78}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#17141c;--card:#221e2a;--ink:#f1ecf4;--dim:#a9a2b5;--acc:#e39a54;--ok:#54cf88;--bad:#ff6b78}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:16px}
+h1{font:600 26px Georgia,serif;margin:4px 0 12px}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px;border:3px solid transparent}
+.card.bad{border-color:var(--bad)}.card.ok{border-color:var(--ok)}
+svg{width:100%;display:block}
+#name{font:700 56px Georgia,serif;text-align:center}
+#hint,#msg{text-align:center;color:var(--dim)}
+.bad #msg{color:var(--bad);font-weight:700}
+button,select,input,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--dim);border-radius:10px;padding:10px 14px}
+button.main{background:var(--acc);border-color:var(--acc);color:var(--card);font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+textarea{width:100%;box-sizing:border-box}
+</style>
+</head>
+<body>
+<main>
+<h1>Скрипичный тренажёр</h1>
+<div class="card" id="box">
+ <svg id="staff" viewBox="0 0 360 150" role="img" aria-label="Ноты на нотном стане"></svg>
+ <div id="name"></div>
+ <div id="hint"></div>
+ <p id="msg" aria-live="polite">Нажмите «Слушать» и сыграйте первую ноту</p>
+</div>
+<div class="row">
+ <button class="main" id="mic">Слушать</button>
+ <button id="skip">Пропустить</button>
+ <button id="reset">Сначала</button>
+</div>
+<div class="card"><meter id="level" min="0" max="1" value="0" style="width:100%" aria-label="Громкость микрофона"></meter><div id="live">Микрофон выключен</div></div>
+<div id="stat"></div>
+<div class="card">
+ <b>Своя мелодия</b>
+ <div class="row"><label>MIDI-файл: <input type="file" id="file" accept=".mid,.midi"></label><select id="track" hidden aria-label="Дорожка"></select></div>
+ <textarea id="text" rows="2" placeholder="Или ноты текстом: A4 B4 C#5 D5" aria-label="Ноты текстом"></textarea>
+ <div class="row"><button id="load">Загрузить ноты</button><button id="demo">Пробная мелодия</button></div>
+ <label>Строй ля (Гц): <input type="number" id="a4" value="440" min="430" max="450"></label>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const RU=['До','До♯','Ре','Ре♯','Ми','Фа','Фа♯','Соль','Соль♯','Ля','Ля♯','Си'];
+const DEMO='A4 A4 E5 E5 F#5 F#5 E5 D5 D5 C#5 C#5 B4 B4 A4';
+let song=[],i=0,errors=0,wrong=false,prev=null,released=true,last=null,count=0,peak=0,stream,ctx,an,raf,heard=0,tracks=[];
+
+function parse(s){const base={C:0,D:2,E:4,F:5,G:7,A:9,B:11},out=[];
+ for(const w of s.trim().split(/[\s,]+/)){const m=/^([A-G])(#|b)?([3-7])$/i.exec(w);
+  if(!m)return null;out.push(12*(+m[3]+1)+base[m[1].toUpperCase()]+(m[2]==='#'?1:m[2]?-1:0))}
+ return out}
+
+function fingering(n){const s=[[76,'Ми'],[69,'Ля'],[62,'Ре'],[55,'Соль']].find(x=>n>=x[0]);
+ if(!s)return 'ниже диапазона скрипки';const d=n-s[0];
+ const f=['открытая струна','1-й палец (низкий)','1-й палец','2-й палец (низкий)','2-й палец','3-й палец','3-й палец (высокий)','4-й палец'][d];
+ return 'струна '+s[1]+', '+(f||'выше первой позиции')}
+
+function draw(){
+ const start=Math.floor(i/7)*7;let h='';
+ for(let k=0;k<5;k++)h+=`<path d="M8 ${50+k*12}H352" stroke="var(--dim)"/>`;
+ h+='<text x="6" y="100" font-size="62" fill="var(--ink)">𝄞</text>';
+ song.slice(start,start+7).forEach((n,k)=>{
+  const j=start+k,x=72+k*42,pc=n%12;
+  const step=(Math.floor(n/12)-1)*7+[0,0,1,1,2,3,3,4,4,5,5,6][pc];
+  const y=98-(step-30)*6;
+  const c=j<i?'var(--ok)':j===i?(wrong?'var(--bad)':'var(--acc)'):'var(--ink)';
+  for(let l=110;l<=y;l+=12)h+=`<path d="M${x-12} ${l}h24" stroke="var(--dim)"/>`;
+  for(let l=38;l>=y;l-=12)h+=`<path d="M${x-12} ${l}h24" stroke="var(--dim)"/>`;
+  h+=`<ellipse cx="${x}" cy="${y}" rx="8" ry="6" fill="${c}"/><path d="${y>74?`M${x+7} ${y}v-34`:`M${x-7} ${y}v34`}" stroke="${c}" stroke-width="2"/>`;
+  if([1,3,6,8,10].includes(pc))h+=`<text x="${x-20}" y="${y+5}" font-size="17" fill="${c}">♯</text>`;
+ });
+ $('staff').innerHTML=h;
+ const n=song[i];
+ $('name').textContent=n===undefined?'Готово!':RU[n%12];
+ $('hint').textContent=n===undefined?'':fingering(n);
+ $('stat').textContent=`Нота ${Math.min(i+1,song.length)} из ${song.length}, ошибок: ${errors}`;
+}
+
+function say(text,cls){$('msg').textContent=text;$('box').className='card '+(cls||'')}
+function restart(notes){if(notes)song=notes;i=0;errors=0;wrong=false;prev=null;released=true;count=0;say('Сыграйте первую ноту');draw()}
+function next(){i++;wrong=false;count=0;draw()}
+
+function pitch(b,sr){
+ const W=1024,max=Math.floor(sr/180),d=[1];let sum=0;
+ for(let t=1;t<=max;t++){let s=0;for(let j=0;j<W;j++){const x=b[j]-b[j+t];s+=x*x}sum+=s;d[t]=s*t/(sum||1)}
+ for(let t=Math.floor(sr/2100);t<max;t++)if(d[t]<0.15){
+  while(t+1<max&&d[t+1]<d[t])t++;
+  const a=d[t-1],c=d[t+1],m=d[t],q=a+c-2*m;
+  return sr/(t+(q?(a-c)/(2*q):0))}
+ return 0}
+
+function tick(){
+ raf=requestAnimationFrame(tick);
+ const b=new Float32Array(an.fftSize);an.getFloatTimeDomainData(b);
+ const rms=Math.sqrt(b.reduce((s,x)=>s+x*x,0)/b.length);
+ $('level').value=Math.min(1,Math.sqrt(rms)*2.5);
+ if(rms>0)heard=performance.now();
+ if(ctx.state!=='running')$('live').textContent='Звук не запущен: нажмите «Остановить», затем «Слушать»';
+ else if(performance.now()-heard>2000)$('live').textContent='Микрофон передаёт тишину: проверьте, какой микрофон выбран в браузере';
+ if(rms<0.002){released=true;count=0;return}
+ if(rms<peak*0.55)released=true;
+ peak=Math.max(peak*0.98,rms);
+ const f=pitch(b,ctx.sampleRate);
+ if(f){const h=Math.round(69+12*Math.log2(f/(+$('a4').value||440)));$('live').textContent='Слышу: '+RU[((h%12)+12)%12]+(Math.floor(h/12)-1)+', '+Math.round(f)+' Гц'}
+ else $('live').textContent='Звук есть, но нота пока не определяется';
+ if(!f||i>=song.length){count=0;return}
+ const m=69+12*Math.log2(f/(+$('a4').value||440)),n=Math.round(m),cents=(m-n)*100;
+ count=n===last?count+1:1;last=n;
+ if(count<5||(n===prev&&!released))return;
+ const ok=n===song[i]&&Math.abs(cents)<=35;
+ if(ok){prev=n;released=false;peak=rms;say('Верно!','ok');next();if(i>=song.length)say('Мелодия сыграна! Ошибок: '+errors,'ok')}
+ else{if(!wrong){wrong=true;errors++;draw()}
+  say(n===song[i]?(cents>0?'Чуть высоко, сдвиньте палец ниже':'Чуть низко, сдвиньте палец выше'):'Слышу '+RU[((n%12)+12)%12]+(Math.floor(n/12)-1)+(n>song[i]?' — это выше нужной':' — это ниже нужной'),'bad')}
+}
+
+function stop(){cancelAnimationFrame(raf);stream&&stream.getTracks().forEach(t=>t.stop());ctx&&ctx.close();stream=ctx=null;$('mic').textContent='Слушать';$('level').value=0;$('live').textContent='Микрофон выключен'}
+$('mic').onclick=async()=>{
+ if(stream)return stop();
+ try{
+  ctx=new (window.AudioContext||window.webkitAudioContext)();ctx.resume();heard=performance.now();
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}});
+  an=ctx.createAnalyser();an.fftSize=2048;ctx.createMediaStreamSource(stream).connect(an);
+  $('mic').textContent='Остановить';say('Слушаю…');tick();
+ }catch(e){stop();say('Микрофон недоступен. Откройте страницу в браузере (Chrome) и разрешите доступ.','bad')}
+};
+
+function midi(buf){
+ const b=new Uint8Array(buf);let p=14;const out=[];
+ const vl=()=>{let v=0,c;do{c=b[p++];v=v*128+(c&127)}while(c&128);return v};
+ while(p+8<=b.length){
+  const id=String.fromCharCode(...b.slice(p,p+4)),end=p+8+((b[p+4]<<24)|(b[p+5]<<16)|(b[p+6]<<8)|b[p+7]);p+=8;
+  if(id==='MTrk'){let t=0,st=0;const at=new Map();
+   while(p<end&&p<b.length){t+=vl();if(b[p]&128)st=b[p++];
+    if(st===255){p++;const l=vl();p+=l}else if(st>=240){const l=vl();p+=l}
+    else{const k=st>>4,x=b[p++],v=(k===12||k===13)?0:b[p++];
+     if(k===9&&v&&(st&15)!==9)at.set(t,Math.max(x,at.get(t)||0))}}
+   const n=[...at.values()].map(x=>{while(x<55)x+=12;return x});if(n.length)out.push(n)}
+  p=end}
+ return out}
+
+$('file').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ try{tracks=midi(await f.arrayBuffer())}catch(x){tracks=[]}
+ if(!tracks.length)return say('Не удалось прочитать ноты. Нужен файл .mid','bad');
+ const avg=t=>t.reduce((a,b)=>a+b,0)/t.length;
+ tracks.sort((a,b)=>(b.length>7)-(a.length>7)||avg(b)-avg(a));
+ $('track').innerHTML=tracks.map((t,k)=>`<option value="${k}">Дорожка ${k+1} (${t.length} нот)</option>`).join('');
+ $('track').hidden=tracks.length<2;restart(tracks[0]);
+};
+$('track').onchange=e=>restart(tracks[e.target.value]);
+$('load').onclick=()=>{const n=parse($('text').value);n?restart(n):say('Пишите ноты так: A4 C#5 Bb4, через пробел','bad')};
+$('demo').onclick=()=>restart(parse(DEMO));
+$('skip').onclick=()=>{if(i<song.length)next()};
+$('reset').onclick=()=>restart();
+restart(parse(DEMO));
+</script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script>
+</body>
+</html>
