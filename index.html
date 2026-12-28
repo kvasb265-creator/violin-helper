@@ -81,6 +81,7 @@ button,select,input,textarea{background:#fffaf0;border-color:var(--brass)}
 button:focus-visible{outline:3px solid #ffd58a;outline-offset:2px}
 #side #game{color:#ffb45e;font-size:26px}#side #game.on{background:var(--ok);color:#fff}
 #staff{overflow:visible}
+#extra{position:fixed;z-index:7;left:8px;right:62px;top:calc(env(safe-area-inset-top,0px) + 6px);max-height:85vh;overflow:auto}#extra button{display:block;width:100%;margin-top:8px}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&display=swap">
 </head>
@@ -126,8 +127,11 @@ button:focus-visible{outline:3px solid #ffd58a;outline-offset:2px}
  <div id="stat"></div>
  <label id="tl">Темп: <b id="bpmv">80</b> <input type="range" id="bpm" min="40" max="180" value="80" aria-label="Темп"></label>
  <div class="row"><button id="t1">Тюнер</button><button id="t2">Песни</button><button id="nbtn">Гриф</button></div>
+ <div class="row"><button id="part">Отрывок</button><button id="exb">Упражнения</button><button id="prog">Прогресс</button></div>
+ <label><input type="checkbox" id="metro"> Метроном (в наушниках)</label><br><label><input type="checkbox" id="ramp"> Разгон темпа после чистого прохода</label>
  <meter id="level" min="0" max="1" value="0" style="width:100%" aria-label="Громкость микрофона"></meter><div id="live">Микрофон выключен</div>
 </div>
+<div id="extra" class="card" hidden></div>
 <div id="marks" class="card" hidden><div id="minfo"></div><div id="chips"></div><div class="row"><button id="mhear">♪ Послушать</button><button id="mclose">Готово</button></div></div>
 </main>
 <script>
@@ -300,9 +304,9 @@ function frame(){
  const now=performance.now(),beat=60000/bpm;let changed=false;
  while(i<song.length&&now>=times[i+1]){i++;changed=true}
  for(let j=Math.max(0,i-2);j<=i&&j<song.length;j++)
-  if(song[j]&&res[j]===undefined&&now>times[j]+late(j)+120){res[j]=false;errors++;changed=true;say('Не вовремя: '+RU[song[j]%12],'bad')}
+  if(song[j]&&res[j]===undefined&&now>times[j]+late(j)+120){res[j]=false;errors++;miss(song[j]);changed=true;say('Не вовремя: '+RU[song[j]%12],'bad')}
  if(changed){wrong=false;draw()}
- if(i>=song.length){const all=song.filter(Boolean).length,ok=res.filter((r,j)=>r&&song[j]).length;stopGame();return say('Вовремя сыграно '+ok+' из '+all,ok===all?'ok':'bad')}
+ if(i>=song.length){const all=song.filter(Boolean).length,ok=res.filter((r,j)=>r&&song[j]).length;stopGame();done(ok===all,true);return say('Вовремя сыграно '+ok+' из '+all,ok===all?'ok':'bad')}
  if(now<times[0])$('name').textContent=Math.ceil((times[0]-now)/beat);
  else if(now-times[0]<beat)$('name').textContent=song[i]?RU[song[i]%12]:'Пауза';
  // шарик приземляется на ноту точно в момент, когда её нужно сыграть
@@ -358,7 +362,7 @@ function tick(){
  if((has(i,'tr')||has(i,'mord'))&&(n===song[i]+1||n===song[i]+2))return;
  const ok=n===song[i]&&Math.abs(cents)<=35;
  if(ok){prev=n;released=false;peak=rms;const pts=wrong?2:10;gain(pts);say('Верно! +'+pts,'ok');if(cur)finish();begin(i);next();if(i>=song.length)say('Мелодия сыграна! Ошибок: '+errors,'ok')}
- else{if(!wrong){wrong=true;errors++;draw()}
+ else{if(!wrong){wrong=true;errors++;miss(song[i]);draw()}
   say(n===song[i]?(cents>0?'Чуть высоко, сдвиньте палец ниже':'Чуть низко, сдвиньте палец выше'):'Слышу '+RU[((n%12)+12)%12]+(Math.floor(n/12)-1)+(n>song[i]?' — это выше нужной':' — это ниже нужной'),'bad')}
 }
 
@@ -422,7 +426,7 @@ function showMarks(){
  $('chips').replaceChildren(...Object.keys(MARKS).map(z=>{const x=document.createElement('button');x.textContent=MARKS[z][0];x.setAttribute('aria-pressed',has(sel,z));
   x.onclick=()=>{const on=has(sel,z);let a=mk[sel].split(' ').filter(q=>q&&q!==z);
    if(!on){if(['p','mf','f'].includes(z))a=a.filter(q=>!['p','mf','f'].includes(q));a.push(z)}
-   mk[sel]=a.join(' ');songName=songName||'Моя мелодия';save(songName,song.map((n,j)=>[n,dur[j],mk[j]]));draw();showMarks();$('minfo').textContent=MARKS[z][0]+': '+MARKS[z][1]};
+   mk[sel]=a.join(' ');songName=songName||'Моя мелодия';save(songName,allNotes());draw();showMarks();$('minfo').textContent=MARKS[z][0]+': '+MARKS[z][1]};
   return x}))}
 $('staff').onclick=e=>{$('menu').hidden=true;const k=e.target.dataset.k;if(k===undefined)return;stopPlay();if(!song[+k])return closeMarks();sel=+k;draw();showMarks();tone(song[sel],0.8,sel)};
 $('mclose').onclick=closeMarks;$('mhear').onclick=()=>tone(song[sel],Math.max(1,dur[sel]*60/bpm),sel);
@@ -501,6 +505,81 @@ function menu(open){$('menu').hidden=!open;$('mbtn').setAttribute('aria-expanded
 $('mbtn').onclick=()=>{closeMarks();menu($('menu').hidden)};
 $('nbtn').onclick=()=>{$('neck').toggleAttribute('hidden');menu(false)};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>tab(0));
+/* дополнительные возможности: отрывок, разгон, ошибки, упражнения, награды, метроном, копия */
+const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let full=null,pick=null,skipped=false,loopT,metroT;
+function allNotes(){if(full)song.forEach((n,j)=>full.mk[full.from+j]=mk[j]);const s=full||{song,dur,mk};return s.song.map((n,j)=>[n,s.dur[j],s.mk[j]])}
+function el(tag,text,click){const e=document.createElement(tag);e.textContent=text;if(click)e.onclick=click;return e}
+function panel(title,...items){$('menu').hidden=true;$('extra').replaceChildren(el('b',title),...items,el('button','✕ Закрыть',()=>$('extra').hidden=true));$('extra').hidden=false}
+function load(notes){$('extra').hidden=true;songName='';tab(0);restart(notes)}
+
+const restart0=restart;
+restart=function(notes){clearTimeout(loopT);skipped=false;if(notes)full=null;restart0(notes)};
+
+// отрывок
+function startPick(){$('menu').hidden=true;stopPlay();stopGame();closeMarks();
+ if(full){const f=allNotes();full=null;restart(f);return say('Снова вся песня')}
+ pick=[];say('Нажмите первую ноту отрывка')}
+const staff0=$('staff').onclick;
+$('staff').onclick=e=>{const k=e.target.dataset.k;if(!pick)return staff0(e);if(k===undefined)return;
+ pick.push(+k);if(pick.length<2)return say('Теперь нажмите последнюю ноту');
+ const [a,b]=pick.sort((x,y)=>x-y);pick=null;
+ const f={song,dur,mk:mk.slice(),from:a},part=allNotes().slice(a,b+1);restart(part);full=f;say('Отрывок играется по кругу. Выйти: меню, «Отрывок»')};
+
+// конец прохода: награды, повтор, разгон темпа
+function done(clean,timed){
+ const b=new Set(read('badges',[])),had=b.size;
+ if(song.length>=8){b.add('first');if(clean){b.add('clean');if(timed&&bpm>=100)b.add('fast')}if(clean&&timed)b.add('rhythm')}
+ write('badges',[...b]);
+ if(clean&&$('ramp').checked)tempo(bpm+4);
+ if(b.size>had)$('review').textContent='🏅 Новая награда! Смотрите «Прогресс» в меню';
+ if(full){clearTimeout(loopT);loopT=setTimeout(()=>{restart();if(timed)startGame()},2500)}}
+const next0=next;
+next=function(){next0();if(!game&&i>=song.length)done(errors===0&&!skipped,false)};
+$('skip').addEventListener('click',()=>skipped=true);
+
+// серия дней, счётчик нот и статистика ошибок
+const gain0=gain;
+gain=function(v){gain0(v);if(v===3)return;
+ const day=d=>new Date(d).toLocaleDateString('sv'),today=day(Date.now()),s=read('days',{last:'',run:0});
+ if(s.last!==today){s.run=s.last===day(Date.now()-864e5)?s.run+1:1;s.last=today;write('days',s)}
+ const c=read('count',0)+1;write('count',c);
+ const b=new Set(read('badges',[]));if(s.run>=3)b.add('d3');if(s.run>=7)b.add('d7');if(c>=100)b.add('n100');if(c>=1000)b.add('n1000');write('badges',[...b])};
+function miss(n){const m=read('miss',{});m[n]=(m[n]||0)+1;write('miss',m)}
+const BADGES={first:'Первая мелодия',clean:'Без единой ошибки',rhythm:'Всё точно в ритме',fast:'В ритме на темпе 100+',d3:'3 дня подряд',d7:'7 дней подряд',n100:'100 верных нот',n1000:'1000 верных нот'};
+function progress(){
+ const got=read('badges',[]),s=read('days',{run:0}),weak=Object.entries(read('miss',{})).sort((a,b)=>b[1]-a[1]).slice(0,4);
+ const str=n=>['Ми','Ля','Ре','Соль'][[76,69,62,55].findIndex(o=>n>=o)];
+ const file=el('input','');file.type='file';file.accept='.json';
+ file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(d.app!=='violin')throw 0;
+   for(const k of KEYS)if(typeof d.data[k]==='string')localStorage.setItem(k,d.data[k]);location.reload()}catch(e){file.after(el('p','Это не файл резервной копии'))}};
+ panel('Прогресс',
+  el('p','Дней подряд: '+s.run+'. Верных нот: '+read('count',0)),
+  el('p',weak.length?'Трудные ноты: '+weak.map(([n,c])=>RU[n%12]+' (струна '+str(+n)+', ошибок '+c+')').join('; '):'Ошибок пока не записано.'),
+  ...(weak.length?[el('button','Упражнение на трудные ноты',()=>load(weak.flatMap(([n])=>[[+n,1],[+n,1],[+n,2],[0,1]])))]:[]),
+  ...Object.entries(BADGES).map(([k,t])=>el('div',(got.includes(k)?'🏅 ':'🔒 ')+t)),
+  el('p','Резервная копия песен и прогресса:'),el('button','Сохранить в файл',backup),el('p','Восстановить из файла:'),file)}
+const KEYS=['songs','current','bpm','xp','miss','badges','days','count'];
+function backup(){const data={};for(const k of KEYS){const v=localStorage.getItem(k);if(v!==null)data[k]=v}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'violin',data})],{type:'application/json'}));a.download='violin-backup.json';a.click()}
+
+// гаммы и разогрев
+const EX={'Открытые струны':'G3:2 D4:2 A4:2 E5:2 A4:2 D4:2 G3:2','Гамма соль мажор':'G3 A3 B3 C4 D4 E4 F#4 G4:2 F#4 E4 D4 C4 B3 A3 G3:2','Гамма ре мажор':'D4 E4 F#4 G4 A4 B4 C#5 D5:2 C#5 B4 A4 G4 F#4 E4 D4:2','Гамма ля мажор':'A4 B4 C#5 D5 E5 F#5 G#5 A5:2 G#5 F#5 E5 D5 C#5 B4 A4:2'};
+function exercises(){panel('Упражнения',...Object.entries(EX).map(([t,v])=>el('button',t,()=>load(parse(v)))))}
+
+// метроном
+function click(){out=out||new (window.AudioContext||window.webkitAudioContext)();out.resume();
+ const o=out.createOscillator(),g=out.createGain(),t=out.currentTime;o.frequency.value=2400;
+ g.gain.setValueAtTime(0.3,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.04);o.connect(g).connect(out.destination);o.start(t);o.stop(t+0.05)}
+function metronome(){clearInterval(metroT);if($('metro').checked){click();metroT=setInterval(click,60000/bpm)}}
+$('metro').onchange=metronome;$('bpm').addEventListener('change',metronome);
+const tempo0=tempo;tempo=function(v){const old=bpm;tempo0(v);if(old!==bpm)metronome()};
+const start0=startGame;startGame=async function(){await start0();if(game)metronome()};
+const play0=play;play=function(){play0();if(back!==null)metronome()};
+$('game').onclick=startGame;$('play').onclick=play;
+$('part').onclick=startPick;$('exb').onclick=exercises;$('prog').onclick=progress;
+$('mbtn').addEventListener('click',()=>$('extra').hidden=true);
 rank();
 restart(parse(DEMO));
 try{const c=localStorage.getItem('current'),l=library();list(c);if(l[c]){songName=c;restart(l[c])}}catch(e){list('')}
