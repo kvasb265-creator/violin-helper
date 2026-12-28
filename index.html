@@ -128,7 +128,7 @@ button:focus-visible{outline:3px solid #ffd58a;outline-offset:2px}
  <label id="tl">Темп: <b id="bpmv">80</b> <input type="range" id="bpm" min="40" max="180" value="80" aria-label="Темп"></label>
  <div class="row"><button id="t1">Тюнер</button><button id="t2">Песни</button><button id="nbtn">Гриф</button></div>
  <div class="row"><button id="part">Отрывок</button><button id="exb">Упражнения</button><button id="prog">Прогресс</button></div>
- <label><input type="checkbox" id="metro"> Метроном (в наушниках)</label><br><label><input type="checkbox" id="ramp"> Разгон темпа после чистого прохода</label>
+ <label><input type="checkbox" id="balls" checked> Шарик</label><br><label><input type="checkbox" id="metro"> Метроном (в наушниках)</label><br><label><input type="checkbox" id="ramp"> Разгон темпа после чистого прохода</label>
  <meter id="level" min="0" max="1" value="0" style="width:100%" aria-label="Громкость микрофона"></meter><div id="live">Микрофон выключен</div>
 </div>
 <div id="extra" class="card" hidden></div>
@@ -161,7 +161,7 @@ function neck(n){
   if(y<=240)h+=`<circle cx="${29+k*24}" cy="${y}" r="9" fill="${wrong?'#ff5565':'#ffb45e'}"/>`}
  $('neck').innerHTML=h}
 
-let shown=-1,game=false,times=[],res=[],graf,PER=6;
+let drawn=[],shown=-1,game=false,times=[],res=[],graf,PER=6;
 function draw(){
  const w=$('sheet').clientWidth||300,per=Math.max(4,Math.floor((w-60)/40)),W=62+per*40,rows=Math.ceil(song.length/per)||1;let h='';
  PER=per;let beats=0;
@@ -215,7 +215,10 @@ function draw(){
   h+=`<rect data-k="${j}" x="${x-20}" y="6" width="40" height="142" fill="transparent"/>`;
   h+=`<text pointer-events="none" x="${x}" y="142" font-size="11" text-anchor="middle" fill="${c}">${n?RU[pc]:'пауза'}</text>`;
  });
- $('staff').setAttribute('viewBox',`0 0 ${W} ${rows*165+10}`);$('staff').innerHTML=h+(song.length?'</g>':'');
+ const svg=$('staff'),box=`0 0 ${W} ${rows*165+10}`,parts=song.length?(h+'</g>').split(/(?=<g transform)/):[];
+ if(svg.getAttribute('viewBox')===box&&parts.length===drawn.length)parts.forEach((p,r)=>{if(p!==drawn[r])svg.children[r].outerHTML=p});
+ else{svg.setAttribute('viewBox',box);svg.innerHTML=parts.join('')}
+ drawn=parts;
  if(!game&&song.length)putBall(...spot(Math.min(i,song.length-1)));
  const row=Math.floor(Math.min(i,song.length-1)/per);
  if(row!==shown&&$('sheet').clientWidth){shown=row;scrollTo({top:row>0?$('sheet').getBoundingClientRect().top+scrollY+(row*165-90)*w/W-$('bar').offsetHeight:0,behavior:'smooth'})}
@@ -284,6 +287,7 @@ function finish(){
 const late=j=>Math.max(150,Math.min(320,dur[j]*60000/bpm*0.5));
 const spot=j=>[72+(j%PER)*40,Math.floor(j/PER)*165+(song[j]?98-((Math.floor(song[j]/12)-1)*7+[0,0,1,1,2,3,3,4,4,5,5,6][song[j]%12]-30)*6:74)-18];
 function putBall(x,y){let b=$('ball');
+ if(!$('balls').checked){b?.remove();return}
  if(!b){b=document.createElementNS('http://www.w3.org/2000/svg','circle');b.id='ball';b.setAttribute('r',5.5);b.setAttribute('fill','#ff6a13');b.setAttribute('stroke','#fff');b.setAttribute('stroke-width',1.5);b.setAttribute('pointer-events','none');$('staff').append(b)}
  b.setAttribute('cx',x);b.setAttribute('cy',y)}
 function jump(j,k,p){const to=spot(k);let a=spot(j);if(a[0]>to[0])a=[to[0]-40,to[1]];putBall(a[0]+(to[0]-a[0])*p,a[1]+(to[1]-a[1])*p-136*p*(1-p))}
@@ -416,8 +420,8 @@ function tone(n,sec=1.2,j=-1){
 function stopPlay(){if(back===null)return;clearTimeout(timer);i=back;back=null;$('play').textContent='▶';shown=-1;draw();rest()}
 function play(){stopGame();
  if(back!==null)return stopPlay();
- back=i;clearTimeout(rt);wrong=false;let k=0;$('play').textContent='■';
- (function step(){if(k>=song.length)return stopPlay();i=k;draw();const sec=dur[k]*60/bpm*(has(k,'ferm')?1.8:1);if(song[k])tone(song[k],sec*(has(k,'slur')||has(k,'ten')?1:0.93),k);hop(k,sec);k++;timer=setTimeout(step,sec*1000)})()}
+ back=i;clearTimeout(rt);wrong=false;let k=0,at=performance.now();$('play').textContent='■';
+ (function step(){if(k>=song.length)return stopPlay();i=k;draw();const sec=dur[k]*60/bpm*(has(k,'ferm')?1.8:1);if(song[k])tone(song[k],sec*(has(k,'slur')||has(k,'ten')?1:0.93),k);hop(k,sec);k++;at+=sec*1000;timer=setTimeout(step,Math.max(0,at-performance.now()))})()}
 $('play').onclick=play;$('game').onclick=startGame;
 $('hear').onclick=()=>{stopPlay();if(song[i])tone(song[i],1.2,i)};
 function closeMarks(){if(sel<0)return;sel=-1;$('marks').hidden=true;draw()}
@@ -580,6 +584,8 @@ const play0=play;play=function(){play0();if(back!==null)metronome()};
 $('game').onclick=startGame;$('play').onclick=play;
 $('part').onclick=startPick;$('exb').onclick=exercises;$('prog').onclick=progress;
 $('mbtn').addEventListener('click',()=>$('extra').hidden=true);
+$('balls').checked=read('ball',true);
+$('balls').onchange=()=>{write('ball',$('balls').checked);$('ball')?.remove();draw()};
 rank();
 restart(parse(DEMO));
 try{const c=localStorage.getItem('current'),l=library();list(c);if(l[c]){songName=c;restart(l[c])}}catch(e){list('')}
