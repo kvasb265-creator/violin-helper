@@ -25,37 +25,67 @@ button,select,input,textarea{font:inherit;color:var(--ink);background:var(--card
 button.main{background:var(--acc);border-color:var(--acc);color:var(--card);font-weight:700}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 textarea{width:100%;box-sizing:border-box}
+h1{font-size:30px;text-align:center}
+.card{box-shadow:0 6px 18px #2a123022}
+button{min-height:48px;font-weight:600}
+.row button{flex:1}
+.tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{flex:1}
+.tabs [aria-pressed=true]{background:var(--acc);color:var(--card);border-color:var(--acc)}
+[hidden]{display:none!important}
+.play{display:grid;grid-template-columns:1fr 130px;gap:8px;align-items:center}
+#neck{max-height:240px}
+#mic{position:sticky;bottom:12px;width:100%;margin:4px 0 12px;font-size:18px}
+#tnote{font:700 80px Georgia,serif;text-align:center}
+#tmsg{text-align:center;font-size:20px;min-height:30px}
+#needle{transition:transform .12s}
 </style>
 </head>
 <body>
 <main>
 <h1>Скрипичный тренажёр</h1>
+<div class="tabs"><button id="t1" aria-pressed="true">Тренировка</button><button id="t2" aria-pressed="false">Тюнер</button></div>
+<div id="tuner" hidden><div class="card">
+ <svg viewBox="0 0 300 170" role="img" aria-label="Стрелка тюнера">
+  <path d="M30 150A120 120 0 0 1 270 150" fill="none" stroke="var(--dim)" stroke-width="3"/>
+  <path d="M137 31A120 120 0 0 1 163 31" fill="none" stroke="var(--ok)" stroke-width="14"/>
+  <path id="needle" d="M150 150V42" stroke="var(--acc)" stroke-width="5" stroke-linecap="round" style="transform-origin:150px 150px"/>
+  <circle cx="150" cy="150" r="10" fill="var(--ink)"/>
+  <text x="14" y="168" fill="var(--dim)">ниже</text><text x="248" y="168" fill="var(--dim)">выше</text>
+ </svg>
+ <div id="tnote">–</div><div id="tmsg">Включите микрофон и сыграйте открытую струну</div>
+ <p>Эталонный звук струны:</p>
+ <div class="row"><button data-n="55">Соль</button><button data-n="62">Ре</button><button data-n="69">Ля</button><button data-n="76">Ми</button></div>
+</div></div>
+<div id="train">
 <div class="card" id="box">
  <svg id="staff" viewBox="0 0 360 150" role="img" aria-label="Ноты на нотном стане"></svg>
- <div id="name"></div>
- <div id="hint"></div>
+ <div class="play"><div><div id="name"></div><div id="hint"></div></div><svg id="neck" viewBox="0 0 130 250" role="img" aria-label="Гриф: куда ставить палец"></svg></div>
  <p id="msg" aria-live="polite">Нажмите «Слушать» и сыграйте первую ноту</p>
 </div>
 <div class="row">
- <button class="main" id="mic">Слушать</button>
  <button id="skip">Пропустить</button>
  <button id="reset">Сначала</button>
 </div>
+</div>
+<button class="main" id="mic">Слушать</button>
 <div class="card"><meter id="level" min="0" max="1" value="0" style="width:100%" aria-label="Громкость микрофона"></meter><div id="live">Микрофон выключен</div></div>
+<div id="lib">
 <div id="stat"></div>
 <div class="card">
  <b>Своя мелодия</b>
+ <div class="row"><select id="saved" aria-label="Мои песни"></select><button id="del">Удалить</button></div>
  <div class="row"><label>MIDI-файл: <input type="file" id="file" accept=".mid,.midi"></label><select id="track" hidden aria-label="Дорожка"></select></div>
  <textarea id="text" rows="2" placeholder="Или ноты текстом: A4 B4 C#5 D5" aria-label="Ноты текстом"></textarea>
  <div class="row"><button id="load">Загрузить ноты</button><button id="demo">Пробная мелодия</button></div>
  <label>Строй ля (Гц): <input type="number" id="a4" value="440" min="430" max="450"></label>
+</div>
 </div>
 </main>
 <script>
 const $=id=>document.getElementById(id);
 const RU=['До','До♯','Ре','Ре♯','Ми','Фа','Фа♯','Соль','Соль♯','Ля','Ля♯','Си'];
 const DEMO='A4 A4 E5 E5 F#5 F#5 E5 D5 D5 C#5 C#5 B4 B4 A4';
-let song=[],i=0,errors=0,wrong=false,prev=null,released=true,last=null,count=0,peak=0,stream,ctx,an,raf,heard=0,tracks=[];
+let song=[],i=0,errors=0,wrong=false,prev=null,released=true,last=null,count=0,peak=0,stream,ctx,an,raf,heard=0,tracks=[],songName='';
 
 function parse(s){const base={C:0,D:2,E:4,F:5,G:7,A:9,B:11},out=[];
  for(const w of s.trim().split(/[\s,]+/)){const m=/^([A-G])(#|b)?([3-7])$/i.exec(w);
@@ -66,6 +96,14 @@ function fingering(n){const s=[[76,'Ми'],[69,'Ля'],[62,'Ре'],[55,'Соль
  if(!s)return 'ниже диапазона скрипки';const d=n-s[0];
  const f=['открытая струна','1-й палец (низкий)','1-й палец','2-й палец (низкий)','2-й палец','3-й палец','3-й палец (высокий)','4-й палец'][d];
  return 'струна '+s[1]+', '+(f||'выше первой позиции')}
+
+function neck(n){
+ const open=[55,62,69,76];let h='<rect x="15" y="30" width="100" height="215" rx="6" fill="#241a20"/><rect x="15" y="28" width="100" height="5" fill="#e8dcc8"/>';
+ let k=-1;open.forEach((o,j)=>{if(n>=o)k=j});
+ ['Соль','Ре','Ля','Ми'].forEach((t,j)=>{const x=29+j*24;h+=`<path d="M${x} 30V245" stroke="${j===k?'#ffb45e':'#b9b2bd'}" stroke-width="${j===k?3:4-j*0.8}"/><text x="${x}" y="11" font-size="10" text-anchor="middle" fill="var(--ink)">${t}</text>`});
+ if(k>=0){const d=n-open[k],y=d?30+520*(1-Math.pow(2,-d/12)):22;
+  if(y<=240)h+=`<circle cx="${29+k*24}" cy="${y}" r="9" fill="${wrong?'#ff5565':'#ffb45e'}"/>`}
+ $('neck').innerHTML=h}
 
 function draw(){
  const start=Math.floor(i/7)*7;let h='';
@@ -83,12 +121,13 @@ function draw(){
  });
  $('staff').innerHTML=h;
  const n=song[i];
+ neck(n===undefined?0:n);
  $('name').textContent=n===undefined?'Готово!':RU[n%12];
  $('hint').textContent=n===undefined?'':fingering(n);
  $('stat').textContent=`Нота ${Math.min(i+1,song.length)} из ${song.length}, ошибок: ${errors}`;
 }
 
-function say(text,cls){$('msg').textContent=text;$('box').className='card '+(cls||'')}
+function say(text,cls){if(tuning)$('tmsg').textContent=text;$('msg').textContent=text;$('box').className='card '+(cls||'')}
 function restart(notes){if(notes)song=notes;i=0;errors=0;wrong=false;prev=null;released=true;count=0;say('Сыграйте первую ноту');draw()}
 function next(){i++;wrong=false;count=0;draw()}
 
@@ -113,6 +152,8 @@ function tick(){
  if(rms<peak*0.55)released=true;
  peak=Math.max(peak*0.98,rms);
  const f=pitch(b,ctx.sampleRate);
+ if(performance.now()<mute){count=0;return}
+ if(tuning){if(f)tune(f);return}
  if(f){const h=Math.round(69+12*Math.log2(f/(+$('a4').value||440)));$('live').textContent='Слышу: '+RU[((h%12)+12)%12]+(Math.floor(h/12)-1)+', '+Math.round(f)+' Гц'}
  else $('live').textContent='Звук есть, но нота пока не определяется';
  if(!f||i>=song.length){count=0;return}
@@ -124,6 +165,25 @@ function tick(){
  else{if(!wrong){wrong=true;errors++;draw()}
   say(n===song[i]?(cents>0?'Чуть высоко, сдвиньте палец ниже':'Чуть низко, сдвиньте палец выше'):'Слышу '+RU[((n%12)+12)%12]+(Math.floor(n/12)-1)+(n>song[i]?' — это выше нужной':' — это ниже нужной'),'bad')}
 }
+
+let tuning=false,mute=0,hist=[];
+function tune(f){
+ const m=69+12*Math.log2(f/(+$('a4').value||440));
+ const t=[55,62,69,76].reduce((a,b)=>Math.abs(b-m)<Math.abs(a-m)?b:a);
+ if(Math.abs(m-t)>3){$('tmsg').textContent='Это не похоже на открытую струну';return}
+ hist=hist.filter(x=>x.t===t).slice(-8);hist.push({t,c:(m-t)*100});
+ const v=hist.map(x=>x.c).sort((a,b)=>a-b),c=v[v.length>>1],ok=Math.abs(c)<=5;
+ $('tnote').textContent=RU[t%12];$('tnote').style.color=ok?'var(--ok)':'var(--ink)';
+ $('needle').style.transform=`rotate(${Math.max(-50,Math.min(50,c))*1.4}deg)`;
+ $('tmsg').textContent=ok?'Настроено!':(c<0?'Ниже нужного: подтяните струну':'Выше нужного: ослабьте струну')+' ('+Math.round(Math.abs(c))+' цент.)'}
+function tone(n){
+ const a=ctx||new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();a.resume();
+ o.type='triangle';o.frequency.value=(+$('a4').value||440)*Math.pow(2,(n-69)/12);g.gain.value=0.3;
+ o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+1.5);mute=performance.now()+1800;
+ o.onended=()=>{if(a!==ctx)a.close()}}
+document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>tone(+b.dataset.n));
+function tab(t){tuning=t;count=0;released=true;$('tuner').hidden=!t;$('train').hidden=t;$('lib').hidden=t;$('t1').setAttribute('aria-pressed',!t);$('t2').setAttribute('aria-pressed',t)}
+$('t1').onclick=()=>tab(false);$('t2').onclick=()=>tab(true);
 
 function stop(){cancelAnimationFrame(raf);stream&&stream.getTracks().forEach(t=>t.stop());ctx&&ctx.close();stream=ctx=null;$('mic').textContent='Слушать';$('level').value=0;$('live').textContent='Микрофон выключен'}
 $('mic').onclick=async()=>{
@@ -157,14 +217,21 @@ $('file').onchange=async e=>{
  const avg=t=>t.reduce((a,b)=>a+b,0)/t.length;
  tracks.sort((a,b)=>(b.length>7)-(a.length>7)||avg(b)-avg(a));
  $('track').innerHTML=tracks.map((t,k)=>`<option value="${k}">Дорожка ${k+1} (${t.length} нот)</option>`).join('');
- $('track').hidden=tracks.length<2;restart(tracks[0]);
+ $('track').hidden=tracks.length<2;songName=f.name.replace(/\.midi?$/i,'');restart(tracks[0]);save(songName,tracks[0]);
 };
-$('track').onchange=e=>restart(tracks[e.target.value]);
-$('load').onclick=()=>{const n=parse($('text').value);n?restart(n):say('Пишите ноты так: A4 C#5 Bb4, через пробел','bad')};
+$('track').onchange=e=>{restart(tracks[e.target.value]);save(songName,tracks[e.target.value])};
+$('load').onclick=()=>{const n=parse($('text').value);n?(restart(n),save($('text').value.trim().slice(0,30),n)):say('Пишите ноты так: A4 C#5 Bb4, через пробел','bad')};
 $('demo').onclick=()=>restart(parse(DEMO));
 $('skip').onclick=()=>{if(i<song.length)next()};
 $('reset').onclick=()=>restart();
+function library(){try{return JSON.parse(localStorage.getItem('songs'))||{}}catch(e){return {}}}
+function store(l,cur){try{localStorage.setItem('songs',JSON.stringify(l));localStorage.setItem('current',cur)}catch(e){say('Не удалось сохранить песню','bad')}list(cur)}
+function save(name,notes){const l=library();l[name]=notes;store(l,name)}
+function list(cur){const names=Object.keys(library());$('saved').replaceChildren(new Option('Мои песни: '+names.length,''),...names.map(n=>new Option(n,n)));$('saved').value=names.includes(cur)?cur:''}
+$('saved').onchange=e=>{const n=e.target.value,l=library();if(l[n]){store(l,n);$('track').hidden=true;restart(l[n])}};
+$('del').onclick=()=>{const l=library(),n=$('saved').value;if(n){delete l[n];store(l,'');restart(parse(DEMO))}};
 restart(parse(DEMO));
+try{const c=localStorage.getItem('current'),l=library();list(c);if(l[c])restart(l[c])}catch(e){list('')}
 </script>
 <script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script>
 </body>
