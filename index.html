@@ -94,12 +94,13 @@ main{transition:padding-right .3s}
 #side.closed #fold{transform:rotate(180deg)}#side.closed:has(#mic.on) #fold{background:var(--bad);color:var(--card)}
 body.folded main{padding-right:6px}body.folded #bar,body.folded header{margin-right:54px}
 @media(prefers-reduced-motion:reduce){main,#side button{transition:none}}
+#neck{width:160px;max-width:42vw;max-height:44vh;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&display=swap">
 </head>
 <body>
 <main>
-<header><span id="ver">beta-0.2</span><div class="title">Скрипичный тренажёр</div><div class="by">Приложение сделал Claude, ИИ от Anthropic</div></header>
+<header><span id="ver">beta-0.3</span><div class="title">Скрипичный тренажёр</div><div class="by">Приложение сделал Claude, ИИ от Anthropic</div></header>
 <div id="train">
  <div id="bar"><div><b id="name"></b> <span id="hint"></span></div><div id="msg" aria-live="polite">Нажмите 🎤</div><div id="gauge" aria-hidden="true"><i></i></div><div id="review" aria-live="polite"></div></div>
  <div id="box" class="card"><div id="sheet"><svg id="staff" role="img" aria-label="Ноты песни"></svg></div></div>
@@ -199,12 +200,13 @@ function neck(j){
  const n=song[j]||0,p=plan[j],top=Math.max(7,p?p.off:0);
  const open=[55,62,69,76],Y=d=>d?30+520*(1-Math.pow(2,-d/12)):18;
  let h=`<rect x="15" y="30" width="112" height="${Y(top)-11}" rx="6" fill="#241a20"/><rect x="15" y="28" width="112" height="5" fill="#e8dcc8"/>`;
+ for(let d=1;d<=top;d++)h+=`<path d="M15 ${Y(d)}H127" stroke="#8d8490" stroke-width="0.8"/>`;
  // метки под пальцы: 1, 2, 3, 4
- [[2,1],[4,2],[5,3],[7,4]].forEach(([d,f])=>h+=`<path d="M15 ${Y(d)}H127" stroke="#ffd166" stroke-width="2" stroke-dasharray="4 3"/><text x="7" y="${Y(d)+4}" font-size="12" font-weight="700" text-anchor="middle" fill="var(--ink)">${f}</text>`);
+ [[2,1],[4,2],[5,3],[7,4]].forEach(([d,f])=>h+=`<path d="M15 ${Y(d)}H127" stroke="#ffd166" stroke-width="1.8"/><text x="7" y="${Y(d)+4}" font-size="12" font-weight="700" text-anchor="middle" fill="var(--ink)">${f}</text>`);
  const k=n&&p?p.s:-1;
  open.forEach((o,j)=>{const x=32+j*26;h+=`<path d="M${x} 30V${Y(top)+19}" stroke="#b9b2bd" stroke-width="${3-j*0.6}"/>`;
   for(let d=0;d<=top;d++){const m=o+d,on=j===k&&m===n,sharp=[1,3,6,8,10].includes(m%12);
-   h+=`<circle cx="${x}" cy="${Y(d)}" r="${on?12:sharp?9:10.5}" fill="${on?(wrong?'#ff5565':'#ff8a1e'):sharp?'#4a3b44':'#f4ead6'}"${on?' stroke="#fff" stroke-width="2"':''}/><text x="${x}" y="${Y(d)+3}" font-size="${lang==='en'?9:8}" font-weight="700" text-anchor="middle" fill="${on||!sharp?'#1a1014':'#fff'}">${RU[m%12]}</text>`}});
+   h+=`<circle cx="${x}" cy="${Y(d)}" r="${on?9:sharp?5.5:7}" fill-opacity="${on?1:sharp?0.6:0.7}" fill="${on?(wrong?'#ff5565':'#ff8a1e'):sharp?'#4a3b44':'#f4ead6'}"${on?' stroke="#fff" stroke-width="2"':''}/><text x="${x}" y="${Y(d)+3}" font-size="${on?7.5:lang==='en'?8:6.5}" font-weight="700" text-anchor="middle" fill="${on||!sharp?'#1a1014':'#fff'}">${RU[m%12]}</text>`}});
  $('neck').setAttribute('viewBox',`0 0 130 ${Y(top)+23}`);$('neck').innerHTML=h}
 
 let drawn=[],shown=-1,game=false,times=[],res=[],graf,PER=6;
@@ -824,8 +826,18 @@ try{theme(localStorage.getItem('theme')||'light')}catch(e){theme('light')}
 $('menu').append($('skip'));$('skip').textContent=T('⏭ Пропустить ноту');
 $('fpos').checked=firstPos;$('fpos').onchange=()=>{firstPos=$('fpos').checked;try{localStorage.setItem('firstpos',firstPos)}catch(e){}draw()};
 $('along').checked=read('along',false);$('along').onchange=()=>{write('along',$('along').checked);stopPlay();stopGame();if($('along').checked&&!songData())say(T('Для этой песни нет сопровождения: загрузите файл заново'),'bad')};
+// гриф можно перетащить пальцем в любое место экрана
+function placeNeck(x,y){const n=$('neck'),r=n.getBoundingClientRect();
+ n.style.left=Math.max(0,Math.min(innerWidth-(r.width||100),x))+'px';n.style.top=Math.max(0,Math.min(innerHeight-(r.height||60),y))+'px';n.style.right=n.style.bottom='auto'}
+let drag=null;
+$('neck').onpointerdown=e=>{const r=$('neck').getBoundingClientRect();drag=[e.clientX-r.left,e.clientY-r.top];$('neck').setPointerCapture(e.pointerId);e.preventDefault()};
+$('neck').onpointermove=e=>{if(drag)placeNeck(e.clientX-drag[0],e.clientY-drag[1])};
+$('neck').onpointerup=$('neck').onpointercancel=()=>{if(!drag)return;drag=null;const r=$('neck').getBoundingClientRect();write('neckpos',[r.left,r.top])};
+const restoreNeck=()=>{const p=read('neckpos',null);if(p&&!$('neck').hasAttribute('hidden'))placeNeck(p[0],p[1])};
+$('nbtn').addEventListener('click',()=>requestAnimationFrame(restoreNeck));addEventListener('resize',restoreNeck);
 rank();
 restart(parse(DEMO));
+restoreNeck();
 [...$('side').children].filter(b=>b.id!=='fold'&&b.id!=='hear').forEach((b,k)=>b.style.setProperty('--k',k+1));
 function fold(closed){$('side').classList.toggle('closed',closed);document.body.classList.toggle('folded',closed);$('fold').setAttribute('aria-expanded',!closed);
  try{localStorage.setItem('folded',closed)}catch(e){}setTimeout(()=>{shown=-1;draw()},320)}
