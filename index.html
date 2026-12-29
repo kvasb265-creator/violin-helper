@@ -100,7 +100,7 @@ body.folded main{padding-right:6px}body.folded #bar,body.folded header{margin-ri
 </head>
 <body>
 <main>
-<header><span id="ver">beta-0.3</span><div class="title">Скрипичный тренажёр</div><div class="by">Приложение сделал Claude, ИИ от Anthropic</div></header>
+<header><span id="ver">beta-0.4</span><div class="title">Скрипичный тренажёр</div><div class="by">Приложение сделал Claude, ИИ от Anthropic</div></header>
 <div id="train">
  <div id="bar"><div><b id="name"></b> <span id="hint"></span></div><div id="msg" aria-live="polite">Нажмите 🎤</div><div id="gauge" aria-hidden="true"><i></i></div><div id="review" aria-live="polite"></div></div>
  <div id="box" class="card"><div id="sheet"><svg id="staff" role="img" aria-label="Ноты песни"></svg></div></div>
@@ -438,42 +438,54 @@ function tune(f){
  $('needle').style.transform=`rotate(${Math.max(-50,Math.min(50,c))*1.4}deg)`;
  $('tmsg').textContent=ok?T('Настроено!'):(c<0?T('Ниже нужного: подтяните струну'):T('Выше нужного: ослабьте струну'))+' ('+Math.round(Math.abs(c))+T(' цент.)')}
 let out,timer,back=null;
-function tone(n,sec=1.2,j=-1,when=0){
- const last=a=>{for(let k=j;k>=0;k--){const z=a.find(q=>has(k,q));if(z)return z}};
- const pizz=last(['pizz','arco'])==='pizz';
- let vol={p:0.09,mf:0.22,f:0.36}[last(['p','mf','f'])||'mf'];if(has(j,'acc'))vol*=1.6;
- if(has(j,'st'))sec*=0.45;if(pizz)sec=Math.min(sec,0.5);
- out=out||new (window.AudioContext||window.webkitAudioContext)();out.resume();
- const c=out,t=when||c.currentTime,end=t+sec,hz=(+$('a4').value||440)*Math.pow(2,(n-69)/12);
- const o=c.createOscillator(),amp=c.createGain();
- // спектр смычковой струны: все гармоники с постепенным затуханием
- const im=new Float32Array(32);for(let k=1;k<32;k++)im[k]=(k%7?1:0.4)/Math.pow(k,1.05);
- o.setPeriodicWave(c.createPeriodicWave(new Float32Array(32),im));o.frequency.value=hz;
- const up=hz*Math.pow(2,2/12);
- if(has(j,'tr'))for(let q=0;q*0.07<sec;q++)o.frequency.setValueAtTime(q%2?up:hz,t+q*0.07);
- if(has(j,'mord')){o.frequency.setValueAtTime(up,t+0.07);o.frequency.setValueAtTime(hz,t+0.14)}
- // вибрато, которое появляется не сразу
- const lfo=c.createOscillator(),depth=c.createGain();lfo.frequency.value=5.6;
- depth.gain.setValueAtTime(0,t);depth.gain.linearRampToValueAtTime(hz*(has(j,'vib')?0.012:0.004),t+Math.min(0.45,sec*0.7));
- lfo.connect(depth).connect(o.frequency);
- // резонансы деревянного корпуса
- let node=o;
- for(const [type,f,q,g] of [['highpass',180,0.7,0],['peaking',290,4,5],['peaking',480,4,6],['peaking',1100,2,-4],['peaking',2700,1.5,7],['lowpass',5200,0.7,0]]){
+// один «смычок»: соседние ноты звучат связно, а не отдельными сигналами
+function makeViolin(c){
+ const t=c.currentTime,o=[c.createOscillator(),c.createOscillator()],im=new Float32Array(40);
+ for(let k=1;k<40;k++)im[k]=(k%7?1:0.4)/Math.pow(k,1.1);
+ const wave=c.createPeriodicWave(new Float32Array(40),im),amp=c.createGain(),lfo=c.createOscillator(),depth=c.createGain();
+ lfo.frequency.value=5.6;depth.gain.value=0;lfo.connect(depth);
+ const body=c.createGain();body.gain.value=0.5;
+ o.forEach((x,k)=>{x.setPeriodicWave(wave);x.detune.value=k?4:-4;depth.connect(x.frequency);x.connect(body)});
+ let node=body;
+ for(const [type,f,q,g] of [['highpass',180,0.7,0],['peaking',290,4,5],['peaking',480,4,6],['peaking',1100,2,-4],['peaking',2600,1.4,6],['lowpass',4800,0.6,0]]){
   const x=c.createBiquadFilter();x.type=type;x.frequency.value=f;x.Q.value=q;x.gain.value=g;node.connect(x);node=x}
- amp.gain.setValueAtTime(0,t);if(pizz){amp.gain.linearRampToValueAtTime(vol*1.4,t+0.008);amp.gain.exponentialRampToValueAtTime(0.001,end)}
- else{amp.gain.linearRampToValueAtTime(vol,t+Math.min(0.09,sec*0.3));
-  if(has(j,'trem'))for(let q=1;q*0.08<sec-0.2;q++){amp.gain.linearRampToValueAtTime(vol*0.2,t+0.05+q*0.08);amp.gain.linearRampToValueAtTime(vol,t+0.09+q*0.08)}
-  else amp.gain.setValueAtTime(vol,end-Math.min(0.1,sec*0.3));
-  amp.gain.linearRampToValueAtTime(0,end)}
- node.connect(amp).connect(c.destination);
- // лёгкий шорох смычка
- const buf=c.createBuffer(1,Math.ceil(c.sampleRate*sec),c.sampleRate),d=buf.getChannelData(0);
- for(let k=0;k<d.length;k++)d[k]=Math.random()*2-1;
- const noise=c.createBufferSource(),band=c.createBiquadFilter(),ng=c.createGain();noise.buffer=buf;
- band.type='bandpass';band.frequency.value=3000;band.Q.value=0.8;ng.gain.value=0.04;
- noise.connect(band).connect(ng).connect(amp);
- for(const x of [o,lfo,noise]){x.start(t);x.stop(end)}
- mute=performance.now()+sec*1000+300;count=0}
+ const buf=c.createBuffer(1,c.sampleRate,c.sampleRate),d=buf.getChannelData(0);for(let k=0;k<d.length;k++)d[k]=Math.random()*2-1;
+ const noise=c.createBufferSource(),band=c.createBiquadFilter(),ng=c.createGain();noise.buffer=buf;noise.loop=true;band.type='bandpass';band.frequency.value=3000;band.Q.value=0.8;ng.gain.value=0.025;
+ noise.connect(band).connect(ng).connect(amp);node.connect(amp);amp.gain.value=0;amp.connect(c.destination);
+ // небольшое эхо зала
+ const room=c.createConvolver(),ir=c.createBuffer(2,Math.floor(c.sampleRate*1.1),c.sampleRate),wet=c.createGain();
+ for(let ch=0;ch<2;ch++){const a=ir.getChannelData(ch);for(let k=0;k<a.length;k++)a[k]=(Math.random()*2-1)*Math.pow(1-k/a.length,3)}
+ room.buffer=ir;wet.gain.value=0.25;amp.connect(room).connect(wet).connect(c.destination);
+ const all=[...o,lfo,noise];all.forEach(x=>x.start(t));
+ return{o,depth,amp,last:null,end:at=>all.forEach(x=>x.stop(at))}}
+function tone(n,sec=1.2,j=-1,when=0){
+ out=out||new (window.AudioContext||window.webkitAudioContext)();out.resume();
+ const c=out,t=when||c.currentTime+0.02,hz=(+$('a4').value||440)*Math.pow(2,(n-69)/12);
+ const inherit_=a=>{for(let k=j;k>=0;k--){const z=a.find(q=>has(k,q));if(z)return z}};
+ const pizz=inherit_(['pizz','arco'])==='pizz';
+ let vol={p:0.1,mf:0.24,f:0.4}[inherit_(['p','mf','f'])||'mf'];if(has(j,'acc'))vol*=1.5;
+ if(has(j,'st'))sec*=0.45;
+ if(pizz){const x=c.createOscillator(),g=c.createGain();x.type='triangle';x.frequency.value=hz;g.gain.setValueAtTime(vol*1.5,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.45);
+  x.connect(g).connect(c.destination);x.start(t);x.stop(t+0.5)}
+ else{
+  const v=when?(c.bow=c.bow||makeViolin(c)):makeViolin(c),last=v.last,joined=last&&t-last.end<0.04,slur=joined&&has(last.j,'slur');
+  const att=Math.min(has(j,'acc')?0.02:0.07,sec*0.35),g=v.amp.gain;
+  v.o.forEach(x=>{const f=x.frequency;f.cancelScheduledValues(t-0.02);
+   if(slur){f.setValueAtTime(last.hz,t-0.02);f.exponentialRampToValueAtTime(hz,t+0.035)}else f.setValueAtTime(hz,t);
+   const up=hz*Math.pow(2,2/12);
+   if(has(j,'tr'))for(let q=0;q*0.07<sec;q++)f.setValueAtTime(q%2?up:hz,t+q*0.07);
+   if(has(j,'mord')){f.setValueAtTime(up,t+0.07);f.setValueAtTime(hz,t+0.14)}});
+  g.cancelScheduledValues(Math.max(c.currentTime,t-0.035));
+  if(slur){g.setValueAtTime(last.vol,t-0.03);g.linearRampToValueAtTime(vol,t+0.04)}
+  else if(joined){g.setValueAtTime(last.vol,t-0.035);g.linearRampToValueAtTime(vol*0.25,t);g.linearRampToValueAtTime(vol,t+att)}
+  else{g.setValueAtTime(0,t);g.linearRampToValueAtTime(vol,t+att)}
+  if(has(j,'trem'))for(let q=1;q*0.08<sec-0.1;q++){g.linearRampToValueAtTime(vol*0.2,t+att+q*0.08-0.04);g.linearRampToValueAtTime(vol,t+att+q*0.08)}
+  g.setValueAtTime(vol,t+Math.max(att,sec-0.02));g.setTargetAtTime(0,t+sec,0.05);
+  // вибрато только на достаточно долгих нотах и не сразу
+  const d=v.depth.gain;d.cancelScheduledValues(t);d.setValueAtTime(0,t);
+  if(sec>0.35){d.setValueAtTime(0,t+0.18);d.linearRampToValueAtTime(hz*(has(j,'vib')?0.012:0.005),t+Math.min(0.55,sec))}
+  v.last={end:t+sec,hz,vol,j};if(!when)v.end(t+sec+0.4)}
+ mute=performance.now()+(t-c.currentTime+sec)*1000+300;count=0}
 function stopPlay(){if(back===null)return;stopAcc();clearInterval(timer);out?.close();out=null;back=null;i=Math.min(i,song.length-1);$('play').textContent='▶';shown=-1;draw();rest()}
 // ноты ставятся на точные моменты по часам аудио, поэтому темп не плывёт
 function play(){stopGame();
@@ -487,7 +499,7 @@ function play(){stopGame();
  let queued=from,shownK=from-1;back=from;i=from;$('play').textContent='⏸';
  const feed=()=>{
   while(queued<song.length&&at[queued]<out.currentTime+0.4){const k=queued++,d=at[k+1]-at[k];
-   if(song[k]&&!ev)tone(song[k],d*(has(k,'slur')||has(k,'ten')?1:0.92),k,at[k]);
+   if(song[k]&&!ev)tone(song[k],d,k,at[k]);
    if($('metro').checked)for(let q=Math.ceil(beats-0.001);q<beats+dur[k]-0.001;q++)click(at[k]+(q-beats)/dur[k]*d);
    beats+=dur[k]}
   mute=performance.now()+500};
@@ -612,7 +624,9 @@ function build(parts,tempos){
    k=j;
    if(prev&&at<=prev.s)continue;
    if(!all&&prev&&prev.e-at>0.3&&(prev.n-best.n)*sign>=5)continue;
-   v.push({n:best.n,s:at,e:Math.max(grid(best.e||best.s+1),at+1/6)})}
+   v.push({n:best.n,s:at,e:Math.max(grid(best.e||best.s+1),at+1/6),art:best.art})}
+  v.forEach((q,k)=>{const nx=v[k+1];if(!nx||q.art!==undefined)return;const slot=nx.s-q.s,over=q.e-nx.s;
+   if(over>0.05&&over<1&&q.n!==nx.n)q.art='slur';else if(slot<=1&&q.e-q.s<slot*0.55){q.art='st';q.e=nx.s}});
   return v};
  const toSong=(v,low)=>{
   const hi=low?69:83,moves=[];
@@ -625,7 +639,7 @@ function build(parts,tempos){
   v.forEach((x,k)=>{if(x.s-pos>0.01)rest(x.s);
    const next=v[k+1]?v[k+1].s:x.e;let stop=Math.min(x.e,next);if(next-stop<0.2)stop=next;
    let n=x.n+moves[k];while(n<55)n+=12;while(n>100)n-=12;
-   res.push([n,stop-pos,'',rel(pos)]);pos=stop});
+   res.push([n,stop-pos,x.art||'',rel(pos)]);pos=stop});
   res.start=Math.floor(v[0].s/4)*4;return res};
  const list=Object.values(parts).filter(x=>x.notes.length>3).map((m,k)=>{
   const mel=voice(m.notes,true),avg=mel.reduce((a,x)=>a+x.n,0)/mel.length;
@@ -682,7 +696,7 @@ function musicxml(text){
  const x=new DOMParser().parseFromString(text,'text/xml'),parts={},tempos=[],num=(e,q)=>+(e.querySelector(q)?.textContent||0);
  x.querySelectorAll('score-partwise > part').forEach((part,k)=>{
   const id=part.getAttribute('id'),name=[...x.querySelectorAll('score-part')].find(s=>s.id===id)?.querySelector('part-name')?.textContent;
-  const notes=[],tied={};let div=1,start=0;
+  const notes=[],tied={};let div=1,start=0,slurred=false;
   for(const m of part.querySelectorAll(':scope > measure')){let t=start,max=start,last=start;
    for(const e of m.children){
     if(e.tagName==='attributes')div=num(e,'divisions')||div;
@@ -694,7 +708,8 @@ function musicxml(text){
      if(pitch){const n=12*(num(pitch,'octave')+1)+{C:0,D:2,E:4,F:5,G:7,A:9,B:11}[pitch.querySelector('step').textContent]+num(pitch,'alter');
       const ties=[...e.querySelectorAll(':scope > tie')].map(z=>z.getAttribute('type'));
       let o=ties.includes('stop')&&tied[n];
-      if(o)o.e=at+d;else{o={n,s:at,e:at+d};notes.push(o)}
+      if(o)o.e=at+d;else{if(e.querySelector('slur[type=start]'))slurred=true;if(e.querySelector('slur[type=stop]'))slurred=false;
+       o={n,s:at,e:at+d,art:[slurred&&'slur',e.querySelector('staccato')&&'st',e.querySelector('accent')&&'acc'].filter(Boolean).join(' ')};notes.push(o)}
       tied[n]=ties.includes('start')?o:null}
      if(!e.querySelector('chord')){last=t;t+=d}}
     max=Math.max(max,t)}
