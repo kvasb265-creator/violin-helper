@@ -61,24 +61,21 @@ main{max-width:900px;padding:6px 60px 40px 6px}
 #side #mic{margin:0}#side #mic.on{background:var(--bad);border-color:var(--bad)}
 #menu{position:fixed;z-index:6;left:8px;right:62px;top:calc(env(safe-area-inset-top,0px) + 6px);max-height:85vh;overflow:auto;border-color:var(--acc)}
 #neck{position:fixed;z-index:2;right:62px;bottom:12px;width:100px;background:var(--card);border-radius:10px;box-shadow:0 4px 14px #0005}
-/* лакированный клён, нотная бумага, чёрный гриф */
-:root:root{color-scheme:light;--bg:#2a130c;--card:#f7eedb;--ink:#24140f;--dim:#735f50;--acc:#96430f;--ok:#17693a;--bad:#b3172a;--brass:#c99a4b}
-@media(prefers-color-scheme:dark){:root:root{--card:#e9dcc0;--dim:#665345}}
-html{background:#2a130c}
-body{min-height:100vh;background:repeating-linear-gradient(93deg,#0000 0 11px,#ffb26a0b 11px 13px,#0000 13px 29px,#00000026 29px 31px),radial-gradient(120% 70% at 30% 0,#7a3516,#2a130c 75%) fixed;color:#f7e8cc}
-header{text-align:center;padding:2px 0 8px}
-.title{font:700 28px/1.1 'Cormorant Garamond',Georgia,serif}
-.by{font-size:11px;color:#e0c391}
-.card,#bar{color:var(--ink);background:var(--card)}
-.card{border-radius:12px;border-color:var(--brass);box-shadow:0 10px 26px #0007}
-#box{border-width:2px}
-#bar{border:1px solid var(--brass);border-radius:10px;padding:4px 10px 6px;margin-bottom:6px;box-shadow:0 4px 12px #0006}
-#name,#tnote{font-family:'Cormorant Garamond',Georgia,serif}#name{font-size:28px}
-button,select,input,textarea{background:#fffaf0;border-color:var(--brass)}
-#side button{background:linear-gradient(160deg,#3a2a30,#120b0e);color:#f7e8cc;border:1.5px solid var(--brass);border-radius:10px;box-shadow:0 3px 8px #0008}
-#side button:active{transform:translateY(1px)}
-#side #mic{background:linear-gradient(160deg,#c25a17,#7a2f08)}#side #mic.on{background:var(--bad)}
-button:focus-visible{outline:3px solid #ffd58a;outline-offset:2px}
+/* темы */
+:root:root{color-scheme:light;--bg:#f4f4f2;--card:#fff;--ink:#17171a;--dim:#77777d;--line:#dcdcd8;--acc:#2f5fd0;--ok:#157a45;--bad:#c8202f}
+:root:root[data-theme=bw]{color-scheme:dark;--bg:#000;--card:#000;--ink:#fff;--dim:#9a9a9a;--line:#333;--acc:#fff;--ok:#5ad68c;--bad:#ff5c68}
+:root:root[data-theme=blue]{color-scheme:dark;--bg:#0b1830;--card:#12233f;--ink:#e8f0ff;--dim:#8ea3c8;--line:#274069;--acc:#5aa2ff;--ok:#53d99a;--bad:#ff6d7c}
+html,body{background:var(--bg);color:var(--ink)}body{min-height:100vh}
+header{text-align:center;padding:2px 0 6px}.title{font-size:17px;font-weight:600}.by{font-size:10px;color:var(--dim)}
+.card,#bar{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:none}
+#bar{padding:4px 10px 6px;margin-bottom:6px}#name{font:700 24px system-ui}#tnote{font-family:system-ui}
+.card.ok{border-color:var(--ok)}.card.bad{border-color:var(--bad)}
+button,select,input,textarea{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+#side button{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+#side #mic{background:var(--acc);color:var(--card);border-color:var(--acc)}#side #mic.on{background:var(--bad)}
+#side #game{color:var(--acc)}#side #game.on{background:var(--ok);color:var(--card)}
+#ball{fill:var(--acc);stroke:var(--card)}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #side #game{color:#ffb45e;font-size:26px}#side #game.on{background:var(--ok);color:#fff}
 #staff{overflow:visible}
 #extra{position:fixed;z-index:7;left:8px;right:62px;top:calc(env(safe-area-inset-top,0px) + 6px);max-height:85vh;overflow:auto}#extra button{display:block;width:100%;margin-top:8px}
@@ -107,7 +104,7 @@ button:focus-visible{outline:3px solid #ffd58a;outline-offset:2px}
 <div id="songs" hidden>
  <div class="card"><div class="row"><button data-close>✕ Вернуться к нотам</button></div><b>Мои песни</b><div id="list"></div><div class="row"><button id="demo">Пробная мелодия</button></div></div>
  <div class="card"><b>Добавить песню</b>
-  <p><label>MIDI-файл: <input type="file" id="file" accept=".mid,.midi"></label> <select id="track" hidden aria-label="Дорожка" style="max-width:100%"></select> <button id="opent" hidden>Открыть ноты</button></p>
+  <p><label>MIDI или MusicXML: <input type="file" id="file"></label> <select id="track" hidden aria-label="Дорожка" style="max-width:100%"></select> <button id="opent" hidden>Открыть ноты</button></p>
   <textarea id="text" rows="2" placeholder="A4 B4:2 R C#5:0.5" aria-label="Ноты текстом"></textarea>
   <p>Длительность после двоеточия: 4 целая, 2 половинная, 1 четверть (можно не писать), 0.5 восьмая, 0.25 шестнадцатая; 3, 1.5, 0.75 с точкой. R означает паузу.</p>
   <div class="row"><button id="load">Загрузить ноты</button></div><p id="lmsg" aria-live="polite"></p></div>
@@ -131,6 +128,7 @@ button:focus-visible{outline:3px solid #ffd58a;outline-offset:2px}
  <div class="row"><button id="part">Отрывок</button><button id="exb">Упражнения</button><button id="prog">Прогресс</button></div>
  <label><input type="checkbox" id="balls" checked> Шарик</label><br><label><input type="checkbox" id="metro"> Метроном (в наушниках)</label><br><label><input type="checkbox" id="ramp"> Разгон темпа после чистого прохода</label>
  <div class="row"><button id="lang">English</button></div>
+ <div class="row" role="group" aria-label="Тема"><button data-th="light">Светлая</button><button data-th="bw">Чёрно-белая</button><button data-th="blue">Синяя</button></div>
  <meter id="level" min="0" max="1" value="0" style="width:100%" aria-label="Громкость микрофона"></meter><div id="live">Микрофон выключен</div>
 </div>
 <div id="extra" class="card" hidden></div>
@@ -138,7 +136,7 @@ button:focus-visible{outline:3px solid #ffd58a;outline-offset:2px}
 </main>
 <script>
 let lang;try{lang=localStorage.getItem('lang')||(localStorage.getItem('bpm')||(navigator.languages||[]).some(l=>/^(ru|uk|be)/.test(l))?'ru':'en')}catch(e){lang='en'}
-const EN={"мелодия": "melody", "басовая линия": "bass line", "Выберите партию и нажмите «Открыть ноты»": "Choose a part and tap “Open notes”", "Открыть ноты": "Open notes", "✕ Закрыть меню": "✕ Close menu", "Скрипичный тренажёр": "Violin Trainer", "Приложение сделал Claude, ИИ от Anthropic": "App made by Claude, an AI by Anthropic", "Нажмите 🎤": "Tap 🎤", "✕ Вернуться к нотам": "✕ Back to the notes", "ниже": "flat", "выше": "sharp", "Включите микрофон и сыграйте открытую струну": "Turn on the mic and play an open string", "Эталонный звук струны:": "Reference pitch:", "До": "C", "До♯": "C♯", "Ре": "D", "Ре♯": "D♯", "Ми": "E", "Фа": "F", "Фа♯": "F♯", "Соль": "G", "Соль♯": "G♯", "Ля": "A", "Ля♯": "A♯", "Си": "B", "Строй ля (Гц):": "A tuning (Hz):", "Мои песни": "My songs", "Пробная мелодия": "Demo tune", "Добавить песню": "Add a song", "MIDI-файл:": "MIDI file:", "Длительность после двоеточия: 4 целая, 2 половинная, 1 четверть (можно не писать), 0.5 восьмая, 0.25 шестнадцатая; 3, 1.5, 0.75 с точкой. R означает паузу.": "Length goes after a colon: 4 whole, 2 half, 1 quarter (optional), 0.5 eighth, 0.25 sixteenth; 3, 1.5, 0.75 are dotted. R is a rest.", "Загрузить ноты": "Load notes", "Темп:": "Tempo:", "Темп": "Tempo", "Тюнер": "Tuner", "Песни": "Songs", "Гриф": "Fingerboard", "Отрывок": "Loop", "Упражнения": "Exercises", "Прогресс": "Progress", "Шарик": "Ball", "Метроном (в наушниках)": "Metronome (use headphones)", "Разгон темпа после чистого прохода": "Speed up after a clean run", "Микрофон выключен": "Microphone off", "♪ Послушать": "♪ Listen", "Готово": "Done", "Ноты песни": "Sheet music", "Стрелка тюнера": "Tuner needle", "Дорожка": "Track", "Ноты текстом": "Notes as text", "Управление": "Controls", "Слушать": "Listen", "Послушать ноту": "Play this note", "Нота": "Note", "Проиграть мелодию": "Play the tune", "Мелодия": "Tune", "Режим с шариком": "Ball mode", "Шарик: играть в ритме": "Ball: play in time", "Пропустить": "Skip", "Сначала": "Restart", "Меню": "Menu", "Гриф: куда ставить палец": "Fingerboard: where to put your finger", "Опыт": "Experience", "Громкость микрофона": "Mic level", "Смычок вниз": "Down bow", "Ведите смычок от колодки к концу.": "Draw the bow from the frog to the tip.", "Смычок вверх": "Up bow", "Ведите смычок от конца к колодке.": "Push the bow from the tip to the frog.", "Лига": "Slur", "Эту и следующую ноту играйте на один смычок.": "Play this and the next note in one bow.", "Стаккато": "Staccato", "Коротко и отрывисто.": "Short and detached.", "Тенуто": "Tenuto", "Выдержите ноту полностью.": "Hold the note for its full value.", "Акцент": "Accent", "Начните ноту сильнее.": "Start the note stronger.", "Фермата": "Fermata", "Задержите ноту дольше обычного.": "Hold the note longer than usual.", "Вибрато": "Vibrato", "Покачивайте палец на струне.": "Rock your finger on the string.", "Трель": "Trill", "Быстро чередуйте ноту и соседнюю сверху.": "Alternate quickly with the note above.", "Мордент": "Mordent", "Нота, быстро соседняя сверху и снова нота.": "Note, quickly the one above, note again.", "Тремоло": "Tremolo", "Очень частые короткие движения смычком.": "Very fast short bow strokes.", "Пиццикато": "Pizzicato", "Щипком, до знака arco.": "Pluck until you see arco.", "Снова смычком.": "Use the bow again.", "Тихо.": "Soft.", "Средне.": "Medium.", "Громко.": "Loud.", "ниже диапазона скрипки": "below the violin range", "открытая струна": "open string", "1-й палец (низкий)": "low 1st finger", "1-й палец": "1st finger", "2-й палец (низкий)": "low 2nd finger", "2-й палец": "2nd finger", "3-й палец": "3rd finger", "3-й палец (высокий)": "high 3rd finger", "4-й палец": "4th finger", "струна ": "string ", "выше первой позиции": "above first position", "быстро": "fast", "др. струна": "new string", "вибр.?": "vib.?", "пауза": "rest", "Готово!": "Done!", "Пауза": "Rest", "не играйте": "don't play", " из ": " of ", "ошибок": "mistakes", "Новичок": "Beginner", "Ученик": "Student", "Оркестрант": "Orchestra player", "Солист": "Soloist", "Виртуоз": "Virtuoso", "Маэстро": "Maestro", ", опыт: ": ", XP: ", ". До ранга «": ". To “", ". Высший ранг!": ". Top rank!", "чисто": "in tune", "фальшь: ": "out of tune: ", " на ": " by ", " ц.": " cents", "щипок": "pluck", "звук не затухает, это не щипок": "the sound does not fade, so it is not a pluck", "стаккато": "staccato", "нужно короче и отрывистее": "make it shorter and more detached", "длительность": "length", "длительность ": "length ", " с вместо ": " s instead of ", "вибрато: тяните ноту дольше": "vibrato: hold the note longer", "вибрато ": "vibrato ", " раз/с": "/s", "вибрато почти не слышно": "vibrato barely audible", "вибрато медленное": "vibrato too slow", "вибрато слишком частое": "vibrato too fast", "трель": "trill", "трель: чередуйте ноты чаще": "trill: alternate faster", "мордент": "mordent", "мордент не услышан": "mordent not heard", "тремоло": "tremolo", "тремоло: двигайте смычком чаще": "tremolo: move the bow faster", "акцент": "accent", "акцента не слышно": "no accent heard", "тихо": "soft", "нужно тише": "play softer", "громко": "loud", "нужно громче": "play louder", "лига": "slur", "лига: не прерывайте звук": "slur: do not break the sound", ". Итог техники: ": ". Technique score: ", "Режим с шариком остановлен": "Ball mode stopped", "Приготовьтесь…": "Get ready…", "Не вовремя: ": "Missed: ", "Вовремя сыграно ": "Played in time: ", "Вовремя! +10": "On time! +10", "Слышу ": "I hear ", ", нужно ": ", need ", "Сыграйте первую ноту": "Play the first note", "Звук не запущен: нажмите «Остановить», затем «Слушать»": "Audio is not running: tap ■, then 🎤", "Микрофон передаёт тишину: проверьте, какой микрофон выбран в браузере": "The mic sends silence: check which mic the browser uses", "Слышу: ": "Hearing: ", " Гц": " Hz", "Звук есть, но нота пока не определяется": "Sound detected, but no clear note yet", "Верно! +": "Correct! +", "Мелодия сыграна! Ошибок: ": "Tune finished! Mistakes: ", "Чуть высоко, сдвиньте палец ниже": "Slightly sharp: move your finger back", "Чуть низко, сдвиньте палец выше": "Slightly flat: move your finger up", " — это выше нужной": " is too high", " — это ниже нужной": " is too low", "Это не похоже на открытую струну": "That does not sound like an open string", "Настроено!": "In tune!", "Ниже нужного: подтяните струну": "Flat: tighten the string", "Выше нужного: ослабьте струну": "Sharp: loosen the string", " цент.)": " cents)", "Нота: ": "Note: ", ". Выберите знаки.": ". Choose markings.", "Моя мелодия": "My tune", "✕ Закрыть тюнер": "✕ Close tuner", "✕ Закрыть песни": "✕ Close songs", "Слушаю…": "Listening…", "Микрофон недоступен. Откройте страницу в браузере (Chrome) и разрешите доступ.": "Microphone unavailable. Open the page in a browser (Chrome) and allow access.", "Не удалось прочитать ноты. Нужен файл .mid": "Could not read the notes. A .mid file is needed", "нот": "notes", "Пишите ноты так: A4 C#5 Bb4, через пробел": "Write notes like this: A4 C#5 Bb4, separated by spaces", "Не удалось сохранить песню": "Could not save the song", "Удалить": "Delete", "Точно?": "Sure?", "Пока пусто. Добавьте песню ниже.": "Nothing yet. Add a song below.", "✕ Закрыть": "✕ Close", "Снова вся песня": "Whole song again", "Нажмите первую ноту отрывка": "Tap the first note of the loop", "Теперь нажмите последнюю ноту": "Now tap the last note", "Отрывок играется по кругу. Выйти: меню, «Отрывок»": "The part repeats. To exit: menu, Loop", "🏅 Новая награда! Смотрите «Прогресс» в меню": "🏅 New badge! See Progress in the menu", "Первая мелодия": "First tune", "Без единой ошибки": "No mistakes", "Всё точно в ритме": "Perfect rhythm", "В ритме на темпе 100+": "In time at tempo 100+", "3 дня подряд": "3 days in a row", "7 дней подряд": "7 days in a row", "100 верных нот": "100 correct notes", "1000 верных нот": "1000 correct notes", "Это не файл резервной копии": "This is not a backup file", "Дней подряд: ": "Days in a row: ", ". Верных нот: ": ". Correct notes: ", "Трудные ноты: ": "Hardest notes: ", " (струна ": " (string ", ", ошибок ": ", mistakes ", "Ошибок пока не записано.": "No mistakes recorded yet.", "Упражнение на трудные ноты": "Practise the hard notes", "Резервная копия песен и прогресса:": "Backup of songs and progress:", "Сохранить в файл": "Save to a file", "Восстановить из файла:": "Restore from a file:", "Открытые струны": "Open strings", "Гамма соль мажор": "G major scale", "Гамма ре мажор": "D major scale", "Гамма ля мажор": "A major scale"};
+const EN={"Светлая": "Light", "Чёрно-белая": "Black", "Синяя": "Blue", "Тема": "Theme", "MIDI или MusicXML:": "MIDI or MusicXML:", "мелодия": "melody", "басовая линия": "bass line", "Выберите партию и нажмите «Открыть ноты»": "Choose a part and tap “Open notes”", "Открыть ноты": "Open notes", "✕ Закрыть меню": "✕ Close menu", "Скрипичный тренажёр": "Violin Trainer", "Приложение сделал Claude, ИИ от Anthropic": "App made by Claude, an AI by Anthropic", "Нажмите 🎤": "Tap 🎤", "✕ Вернуться к нотам": "✕ Back to the notes", "ниже": "flat", "выше": "sharp", "Включите микрофон и сыграйте открытую струну": "Turn on the mic and play an open string", "Эталонный звук струны:": "Reference pitch:", "До": "C", "До♯": "C♯", "Ре": "D", "Ре♯": "D♯", "Ми": "E", "Фа": "F", "Фа♯": "F♯", "Соль": "G", "Соль♯": "G♯", "Ля": "A", "Ля♯": "A♯", "Си": "B", "Строй ля (Гц):": "A tuning (Hz):", "Мои песни": "My songs", "Пробная мелодия": "Demo tune", "Добавить песню": "Add a song", "MIDI или MusicXML:": "MIDI file:", "Длительность после двоеточия: 4 целая, 2 половинная, 1 четверть (можно не писать), 0.5 восьмая, 0.25 шестнадцатая; 3, 1.5, 0.75 с точкой. R означает паузу.": "Length goes after a colon: 4 whole, 2 half, 1 quarter (optional), 0.5 eighth, 0.25 sixteenth; 3, 1.5, 0.75 are dotted. R is a rest.", "Загрузить ноты": "Load notes", "Темп:": "Tempo:", "Темп": "Tempo", "Тюнер": "Tuner", "Песни": "Songs", "Гриф": "Fingerboard", "Отрывок": "Loop", "Упражнения": "Exercises", "Прогресс": "Progress", "Шарик": "Ball", "Метроном (в наушниках)": "Metronome (use headphones)", "Разгон темпа после чистого прохода": "Speed up after a clean run", "Микрофон выключен": "Microphone off", "♪ Послушать": "♪ Listen", "Готово": "Done", "Ноты песни": "Sheet music", "Стрелка тюнера": "Tuner needle", "Дорожка": "Track", "Ноты текстом": "Notes as text", "Управление": "Controls", "Слушать": "Listen", "Послушать ноту": "Play this note", "Нота": "Note", "Проиграть мелодию": "Play the tune", "Мелодия": "Tune", "Режим с шариком": "Ball mode", "Шарик: играть в ритме": "Ball: play in time", "Пропустить": "Skip", "Сначала": "Restart", "Меню": "Menu", "Гриф: куда ставить палец": "Fingerboard: where to put your finger", "Опыт": "Experience", "Громкость микрофона": "Mic level", "Смычок вниз": "Down bow", "Ведите смычок от колодки к концу.": "Draw the bow from the frog to the tip.", "Смычок вверх": "Up bow", "Ведите смычок от конца к колодке.": "Push the bow from the tip to the frog.", "Лига": "Slur", "Эту и следующую ноту играйте на один смычок.": "Play this and the next note in one bow.", "Стаккато": "Staccato", "Коротко и отрывисто.": "Short and detached.", "Тенуто": "Tenuto", "Выдержите ноту полностью.": "Hold the note for its full value.", "Акцент": "Accent", "Начните ноту сильнее.": "Start the note stronger.", "Фермата": "Fermata", "Задержите ноту дольше обычного.": "Hold the note longer than usual.", "Вибрато": "Vibrato", "Покачивайте палец на струне.": "Rock your finger on the string.", "Трель": "Trill", "Быстро чередуйте ноту и соседнюю сверху.": "Alternate quickly with the note above.", "Мордент": "Mordent", "Нота, быстро соседняя сверху и снова нота.": "Note, quickly the one above, note again.", "Тремоло": "Tremolo", "Очень частые короткие движения смычком.": "Very fast short bow strokes.", "Пиццикато": "Pizzicato", "Щипком, до знака arco.": "Pluck until you see arco.", "Снова смычком.": "Use the bow again.", "Тихо.": "Soft.", "Средне.": "Medium.", "Громко.": "Loud.", "ниже диапазона скрипки": "below the violin range", "открытая струна": "open string", "1-й палец (низкий)": "low 1st finger", "1-й палец": "1st finger", "2-й палец (низкий)": "low 2nd finger", "2-й палец": "2nd finger", "3-й палец": "3rd finger", "3-й палец (высокий)": "high 3rd finger", "4-й палец": "4th finger", "струна ": "string ", "выше первой позиции": "above first position", "быстро": "fast", "др. струна": "new string", "вибр.?": "vib.?", "пауза": "rest", "Готово!": "Done!", "Пауза": "Rest", "не играйте": "don't play", " из ": " of ", "ошибок": "mistakes", "Новичок": "Beginner", "Ученик": "Student", "Оркестрант": "Orchestra player", "Солист": "Soloist", "Виртуоз": "Virtuoso", "Маэстро": "Maestro", ", опыт: ": ", XP: ", ". До ранга «": ". To “", ". Высший ранг!": ". Top rank!", "чисто": "in tune", "фальшь: ": "out of tune: ", " на ": " by ", " ц.": " cents", "щипок": "pluck", "звук не затухает, это не щипок": "the sound does not fade, so it is not a pluck", "стаккато": "staccato", "нужно короче и отрывистее": "make it shorter and more detached", "длительность": "length", "длительность ": "length ", " с вместо ": " s instead of ", "вибрато: тяните ноту дольше": "vibrato: hold the note longer", "вибрато ": "vibrato ", " раз/с": "/s", "вибрато почти не слышно": "vibrato barely audible", "вибрато медленное": "vibrato too slow", "вибрато слишком частое": "vibrato too fast", "трель": "trill", "трель: чередуйте ноты чаще": "trill: alternate faster", "мордент": "mordent", "мордент не услышан": "mordent not heard", "тремоло": "tremolo", "тремоло: двигайте смычком чаще": "tremolo: move the bow faster", "акцент": "accent", "акцента не слышно": "no accent heard", "тихо": "soft", "нужно тише": "play softer", "громко": "loud", "нужно громче": "play louder", "лига": "slur", "лига: не прерывайте звук": "slur: do not break the sound", ". Итог техники: ": ". Technique score: ", "Режим с шариком остановлен": "Ball mode stopped", "Приготовьтесь…": "Get ready…", "Не вовремя: ": "Missed: ", "Вовремя сыграно ": "Played in time: ", "Вовремя! +10": "On time! +10", "Слышу ": "I hear ", ", нужно ": ", need ", "Сыграйте первую ноту": "Play the first note", "Звук не запущен: нажмите «Остановить», затем «Слушать»": "Audio is not running: tap ■, then 🎤", "Микрофон передаёт тишину: проверьте, какой микрофон выбран в браузере": "The mic sends silence: check which mic the browser uses", "Слышу: ": "Hearing: ", " Гц": " Hz", "Звук есть, но нота пока не определяется": "Sound detected, but no clear note yet", "Верно! +": "Correct! +", "Мелодия сыграна! Ошибок: ": "Tune finished! Mistakes: ", "Чуть высоко, сдвиньте палец ниже": "Slightly sharp: move your finger back", "Чуть низко, сдвиньте палец выше": "Slightly flat: move your finger up", " — это выше нужной": " is too high", " — это ниже нужной": " is too low", "Это не похоже на открытую струну": "That does not sound like an open string", "Настроено!": "In tune!", "Ниже нужного: подтяните струну": "Flat: tighten the string", "Выше нужного: ослабьте струну": "Sharp: loosen the string", " цент.)": " cents)", "Нота: ": "Note: ", ". Выберите знаки.": ". Choose markings.", "Моя мелодия": "My tune", "✕ Закрыть тюнер": "✕ Close tuner", "✕ Закрыть песни": "✕ Close songs", "Слушаю…": "Listening…", "Микрофон недоступен. Откройте страницу в браузере (Chrome) и разрешите доступ.": "Microphone unavailable. Open the page in a browser (Chrome) and allow access.", "Не удалось прочитать ноты. Нужен файл .mid": "Could not read the notes. A .mid file is needed", "нот": "notes", "Пишите ноты так: A4 C#5 Bb4, через пробел": "Write notes like this: A4 C#5 Bb4, separated by spaces", "Не удалось сохранить песню": "Could not save the song", "Удалить": "Delete", "Точно?": "Sure?", "Пока пусто. Добавьте песню ниже.": "Nothing yet. Add a song below.", "✕ Закрыть": "✕ Close", "Снова вся песня": "Whole song again", "Нажмите первую ноту отрывка": "Tap the first note of the loop", "Теперь нажмите последнюю ноту": "Now tap the last note", "Отрывок играется по кругу. Выйти: меню, «Отрывок»": "The part repeats. To exit: menu, Loop", "🏅 Новая награда! Смотрите «Прогресс» в меню": "🏅 New badge! See Progress in the menu", "Первая мелодия": "First tune", "Без единой ошибки": "No mistakes", "Всё точно в ритме": "Perfect rhythm", "В ритме на темпе 100+": "In time at tempo 100+", "3 дня подряд": "3 days in a row", "7 дней подряд": "7 days in a row", "100 верных нот": "100 correct notes", "1000 верных нот": "1000 correct notes", "Это не файл резервной копии": "This is not a backup file", "Дней подряд: ": "Days in a row: ", ". Верных нот: ": ". Correct notes: ", "Трудные ноты: ": "Hardest notes: ", " (струна ": " (string ", ", ошибок ": ", mistakes ", "Ошибок пока не записано.": "No mistakes recorded yet.", "Упражнение на трудные ноты": "Practise the hard notes", "Резервная копия песен и прогресса:": "Backup of songs and progress:", "Сохранить в файл": "Save to a file", "Восстановить из файла:": "Restore from a file:", "Открытые струны": "Open strings", "Гамма соль мажор": "G major scale", "Гамма ре мажор": "D major scale", "Гамма ля мажор": "A major scale"};
 const T=x=>lang==='en'&&x in EN?EN[x]:x;
 if(lang==='en'){document.documentElement.lang='en';document.title=T(document.title);
  const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;
@@ -205,7 +203,7 @@ function draw(){
    if(dot)h+=`<circle cx="${x+14}" cy="${y-3}" r="2.5" fill="${c}"/>`;
    if([1,3,6,8,10].includes(pc))h+=`<text x="${x-22}" y="${y+5}" font-size="17" fill="${c}">♯</text>`;
   }
-  beats+=d;if(Math.abs(beats/4-Math.round(beats/4))<0.005)h+=`<path d="M${x+20} 50v48" stroke="var(--ink)" stroke-width="${j===song.length-1?4:1}"/>`;
+  beats+=d;if(Math.floor(beats/4+0.001)>Math.floor((beats-d)/4+0.001))h+=`<path d="M${x+20} 50v48" stroke="var(--ink)" stroke-width="${j===song.length-1?4:1}"/>`;
   const t=(x,y,w,size=11)=>`<text x="${x}" y="${y}" font-size="${size}" font-style="italic" text-anchor="middle" fill="${c}">${w}</text>`;
   if(has(j,'down'))h+=`<path d="M${x-7} 34v-11h14v11" ${line}/>`;
   if(has(j,'up'))h+=`<path d="M${x-6} 22l6 13 6-13" ${line}/>`;
@@ -225,6 +223,7 @@ function draw(){
    const tip=sec(j)<0.4?T('быстро'):prevN&&str(prevN)!==str(n)?T('др. струна'):d>=2&&!has(j,'vib')?T('вибр.?'):'';
    if(tip)h+=`<text x="${x}" y="156" font-size="9" text-anchor="middle" fill="var(--acc)">${tip}</text>`}
   if(j===sel)h+=`<rect x="${x-19}" y="7" width="38" height="140" rx="8" fill="none" stroke="var(--acc)" stroke-width="2"/>`;
+  if(n&&d>=2)h+=`<path d="M${x+10} ${y}h${Math.min(20,d*5)}" stroke="${c}" stroke-width="4" opacity="0.45"/>`;
   h+=`<rect data-k="${j}" x="${x-20}" y="6" width="40" height="142" fill="transparent"/>`;
   h+=`<text pointer-events="none" x="${x}" y="142" font-size="11" text-anchor="middle" fill="${c}">${n?RU[pc]:T('пауза')}${n&&n<=83?`<tspan font-weight="700" dx="3">${[0,1,1,2,2,3,3,4,4][n-[76,69,62,55].find(o=>n>=o)]??''}</tspan>`:''}</text>`;
  });
@@ -501,6 +500,8 @@ function midi(buf){
      else if((k===8||k===9)&&open[key]?.length)open[key].shift().e=t/ppq}}
    mine.forEach(m=>m.name=name)}
   p=end}
+ return build(parts,tempos)}
+function build(parts,tempos){
  tempos.sort((a,b)=>a[0]-b[0]);
  const base=tempos.length?tempos[0][1]:120,rel=x=>{let v=base;for(const [at,q] of tempos){if(at>x+0.01)break;v=q}return Math.round(v/base*1000)/1000};
  const grid=x=>Math.round(x*12)/12,out=[];
@@ -518,9 +519,9 @@ function midi(buf){
   const sorted=v.map(x=>x.n).sort((a,b)=>a-b),mid=sorted[sorted.length>>1];
   const shift=12*Math.round(((low?62:74)-mid)/12),move=(low?mid<55||mid>67:mid<62||mid>86)?shift:0;
   const res=[];let pos=v[0].s;pos=Math.floor(pos/4)*4;
-  const rest=to=>{while(to-pos>0.01){const d=Math.min(4,to-pos);res.push([0,d,'',rel(pos)]);pos+=d}};
+  const rest=to=>{while(to-pos>0.01){const d=Math.min(4-(pos%4)||4,to-pos);res.push([0,d,'',rel(pos)]);pos+=d}};
   v.forEach((x,k)=>{if(x.s-pos>0.01)rest(x.s);
-   const next=v[k+1]?v[k+1].s:x.e;let stop=Math.min(x.e,next);if(next-stop<0.4)stop=next;
+   const next=v[k+1]?v[k+1].s:x.e;let stop=Math.min(x.e,next);if(next-stop<0.2)stop=next;
    let n=x.n+move;while(n<55)n+=12;while(n>100)n-=12;
    res.push([n,stop-pos,'',rel(pos)]);pos=stop});
   return res};
@@ -534,12 +535,45 @@ function midi(buf){
  if(out.length)tempo(base);
  return out}
 
+// MusicXML и .mxl: ноты, паузы и лиги берутся прямо из нотной записи
+async function unzip(u){const d=new DataView(u.buffer);let e=u.length-22;while(e>0&&d.getUint32(e,true)!==0x06054b50)e--;
+ let p=d.getUint32(e+16,true);
+ for(let k=d.getUint16(e+10,true);k>0;k--){const method=d.getUint16(p+10,true),size=d.getUint32(p+20,true),nl=d.getUint16(p+28,true),off=d.getUint32(p+42,true);
+  const name=new TextDecoder().decode(u.slice(p+46,p+46+nl));
+  if(/\.(music)?xml$/i.test(name)&&!name.startsWith('META-INF')){const start=off+30+d.getUint16(off+26,true)+d.getUint16(off+28,true),data=u.slice(start,start+size);
+   return method?new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text():new TextDecoder().decode(data)}
+  p+=46+nl+d.getUint16(p+30,true)+d.getUint16(p+32,true)}
+ throw 0}
+function musicxml(text){
+ const x=new DOMParser().parseFromString(text,'text/xml'),parts={},tempos=[],num=(e,q)=>+(e.querySelector(q)?.textContent||0);
+ x.querySelectorAll('score-partwise > part').forEach((part,k)=>{
+  const id=part.getAttribute('id'),name=[...x.querySelectorAll('score-part')].find(s=>s.id===id)?.querySelector('part-name')?.textContent;
+  const notes=[],tied={};let div=1,start=0;
+  for(const m of part.querySelectorAll(':scope > measure')){let t=start,max=start,last=start;
+   for(const e of m.children){
+    if(e.tagName==='attributes')div=num(e,'divisions')||div;
+    const s=e.matches('sound')?e:e.querySelector('sound');if(s?.getAttribute('tempo')&&!k)tempos.push([t,+s.getAttribute('tempo')]);
+    if(e.tagName==='backup')t-=num(e,'duration')/div;
+    if(e.tagName==='forward')t+=num(e,'duration')/div;
+    if(e.tagName==='note'&&!e.querySelector('grace')){
+     const d=num(e,'duration')/div,at=e.querySelector('chord')?last:t,pitch=e.querySelector('pitch');
+     if(pitch){const n=12*(num(pitch,'octave')+1)+{C:0,D:2,E:4,F:5,G:7,A:9,B:11}[pitch.querySelector('step').textContent]+num(pitch,'alter');
+      const ties=[...e.querySelectorAll(':scope > tie')].map(z=>z.getAttribute('type'));
+      let o=ties.includes('stop')&&tied[n];
+      if(o)o.e=at+d;else{o={n,s:at,e:at+d};notes.push(o)}
+      tied[n]=ties.includes('start')?o:null}
+     if(!e.querySelector('chord')){last=t;t+=d}}
+    max=Math.max(max,t)}
+   start=max}
+  if(notes.length)parts[k]={notes,name}});
+ return build(parts,tempos)}
 $('file').onchange=async e=>{
  const f=e.target.files[0];if(!f)return;
- try{tracks=midi(await f.arrayBuffer())}catch(x){tracks=[]}
+ try{const buf=await f.arrayBuffer(),u=new Uint8Array(buf);
+  tracks=u[0]===77&&u[1]===84?midi(buf):musicxml(u[0]===80&&u[1]===75?await unzip(u):new TextDecoder().decode(u))}catch(x){tracks=[]}
  if(!tracks.length)return say(T('Не удалось прочитать ноты. Нужен файл .mid'),'bad');
  $('track').replaceChildren(...tracks.map((t,k)=>new Option(t.label+' ('+t.notes.filter(x=>x[0]).length+')',k)));
- $('track').hidden=$('opent').hidden=tracks.length<2;songName=f.name.replace(/\.midi?$/i,'');
+ $('track').hidden=$('opent').hidden=tracks.length<2;songName=f.name.replace(/\.(midi?|mxl|musicxml|xml)$/i,'');
  full=null;restart(tracks[0].notes);save(songName,tracks[0].notes);say(T('Выберите партию и нажмите «Открыть ноты»'));if(tracks.length<2)tab(0);
  e.target.value=''};
 $('track').onchange=e=>{const t=tracks[e.target.value];restart(t.notes);save(songName,t.notes);say(t.label)};
@@ -621,7 +655,7 @@ function progress(){
   ...(weak.length?[el('button',T('Упражнение на трудные ноты'),()=>load(weak.flatMap(([n])=>[[+n,1],[+n,1],[+n,2],[0,1]])))]:[]),
   ...Object.entries(BADGES).map(([k,t])=>el('div',(got.includes(k)?'🏅 ':'🔒 ')+t)),
   el('p',T('Резервная копия песен и прогресса:')),el('button',T('Сохранить в файл'),backup),el('p',T('Восстановить из файла:')),file)}
-const KEYS=['songs','current','bpm','xp','miss','badges','days','count'];
+const KEYS=['songs','current','bpm','xp','miss','badges','days','count','theme','lang'];
 function backup(){const data={};for(const k of KEYS){const v=localStorage.getItem(k);if(v!==null)data[k]=v}
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'violin',data})],{type:'application/json'}));a.download='violin-backup.json';a.click()}
 
@@ -643,6 +677,9 @@ $('part').onclick=startPick;$('exb').onclick=exercises;$('prog').onclick=progres
 $('mbtn').addEventListener('click',()=>$('extra').hidden=true);
 $('balls').checked=read('ball',true);
 $('balls').onchange=()=>{write('ball',$('balls').checked);$('ball')?.remove();draw()};
+function theme(t){document.documentElement.dataset.theme=t;try{localStorage.setItem('theme',t)}catch(e){}}
+document.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>theme(b.dataset.th));
+try{theme(localStorage.getItem('theme')||'light')}catch(e){theme('light')}
 rank();
 restart(parse(DEMO));
 try{const c=localStorage.getItem('current'),l=library();list(c);if(l[c]){songName=c;restart(l[c])}}catch(e){list('')}
