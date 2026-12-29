@@ -79,7 +79,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #side #game{color:#ffb45e;font-size:26px}#side #game.on{background:var(--ok);color:#fff}
 #staff{overflow:visible}
 #extra{position:fixed;z-index:7;left:8px;right:62px;top:calc(env(safe-area-inset-top,0px) + 6px);max-height:85vh;overflow:auto}#extra button{display:block;width:100%;margin-top:8px}
-#neck{width:180px;max-width:48vw;max-height:none}main:has(#neck:not([hidden])){padding-bottom:340px}
+#neck{width:130px;max-width:34vw;max-height:36vh;right:auto;left:8px}main:has(#neck:not([hidden])){padding-bottom:260px}#menu:not([hidden])~#neck,body:has(#menu:not([hidden])) #neck{display:none}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&display=swap">
 </head>
@@ -261,7 +261,7 @@ function follow(m,rms){
  if((now-c.t0)/1000>sec(j)*2+1.5){finish();return false}
  if(m===null){if(now-c.last>150)finish();return false}
  const d=m-c.n,same=Math.abs(d)<0.6,upper=(has(j,'tr')||has(j,'mord'))&&d>0.6&&d<2.5;
- if(!same&&!upper){if(++c.other>=3)finish();return false}
+ if(!same&&!upper){if(++c.other>=2)finish();return false}
  if(!trem&&released&&rms>c.low*1.8&&now-c.t0>200){finish();return false}
  if(released){c.low=Math.min(c.low,rms);c.broke=true}
  c.other=0;c.last=now;c.r.push(rms);if(same)c.a.push([now,d*100]);
@@ -335,7 +335,7 @@ function frame(){
  const p=now<times[0]?1-(((times[0]-now)/beat)%1):Math.min(1,Math.max(0,1-(times[k]-now)/span));
  jump(now<times[0]||!k?k:k-1,k,p)}
 function hit(n,cents){
- if(count<3||(n===prev&&!released))return;
+ if(count<2||(n===prev&&!released))return;
  const now=performance.now()-100;
  for(const j of [i,i+1]){
   if(!song[j]||res[j]!==undefined||now<times[j]-late(j)||now>times[j]+late(j))continue;
@@ -349,7 +349,7 @@ function rest(){clearTimeout(rt);if(!game&&!cur&&back===null&&song[i]===0)rt=set
 function next(){i++;wrong=false;count=0;draw();rest()}
 
 function pitch(b,sr){
- const W=1024,max=Math.floor(sr/180),d=[1];let sum=0;
+ const W=768,max=Math.floor(sr/180),d=[1];b=b.subarray(b.length-W-max);let sum=0;
  for(let t=1;t<=max;t++){let s=0;for(let j=0;j<W;j++){const x=b[j]-b[j+t];s+=x*x}sum+=s;d[t]=s*t/(sum||1)}
  for(let t=Math.floor(sr/2100);t<max;t++)if(d[t]<0.15){
   while(t+1<max&&d[t+1]<d[t])t++;
@@ -360,13 +360,13 @@ function pitch(b,sr){
 function tick(){
  raf=requestAnimationFrame(tick);
  const b=new Float32Array(an.fftSize);an.getFloatTimeDomainData(b);
- const rms=Math.sqrt(b.reduce((s,x)=>s+x*x,0)/b.length);
+ const rms=Math.sqrt(b.subarray(1024).reduce((s,x)=>s+x*x,0)/1024);
  $('level').value=Math.min(1,Math.sqrt(rms)*2.5);
  if(rms>0)heard=performance.now();
  if(ctx.state!=='running')$('live').textContent=T('Звук не запущен: нажмите «Остановить», затем «Слушать»');
  else if(performance.now()-heard>2000)$('live').textContent=T('Микрофон передаёт тишину: проверьте, какой микрофон выбран в браузере');
  if(rms<0.002){released=true;count=0;follow(null,rms);return}
- if(rms<peak*0.55)released=true;
+ if(rms<peak*0.68)released=true;
  peak=Math.max(peak*0.98,rms);
  const f=pitch(b,ctx.sampleRate);
  if(performance.now()<mute){count=0;cur=null;return}
@@ -378,7 +378,7 @@ function tick(){
  const m=69+12*Math.log2(f/(+$('a4').value||440)),n=Math.round(m),cents=(m-n)*100;
  count=n===last?count+1:1;last=n;
  if(game){hit(n,cents);return}
- if(count<(has(i,'tr')||has(i,'mord')?3:5)||(n===prev&&!released))return;
+ if(count<(n===song[i]&&Math.abs(cents)<=35?2:6)||(n===prev&&!released))return;
  if((has(i,'tr')||has(i,'mord'))&&(n===song[i]+1||n===song[i]+2))return;
  const ok=n===song[i]&&Math.abs(cents)<=35;
  if(ok){prev=n;released=false;peak=rms;const pts=wrong?2:10;gain(pts);say(T('Верно! +')+pts,'ok');if(cur)finish();begin(i);next();if(i>=song.length)say(T('Мелодия сыграна! Ошибок: ')+errors,'ok')}
